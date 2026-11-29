@@ -65,7 +65,7 @@
         }
     </style>
 
-    <?php if (! $__env->hasRenderedOnce('5e91e5ab-96e8-4da4-8f33-1385919d5aff')): $__env->markAsRenderedOnce('5e91e5ab-96e8-4da4-8f33-1385919d5aff'); ?>
+    <?php if (! $__env->hasRenderedOnce('b26902f0-7021-4b0a-8c41-c8b284d0d4b0')): $__env->markAsRenderedOnce('b26902f0-7021-4b0a-8c41-c8b284d0d4b0'); ?>
         <script src="<?php echo e(asset('js/chart.umd.min.js')); ?>"></script>
     <?php endif; ?>
 

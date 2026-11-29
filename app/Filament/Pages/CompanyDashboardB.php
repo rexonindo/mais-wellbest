@@ -131,6 +131,59 @@ class CompanyDashboardB extends Page
         $totalIn  = (int) $rows->sum('in_qty');
 
         // ----- Daily trend -----
+        $labels = $outByDay = $ngByDay = $ngRateByDay = $rwkRateByDay = [];
+        $finalByDay = $finalRows->groupBy('d');
+        $allByDay   = $rows->groupBy('d');
+        $cursor     = $from->copy();
+        $activeDays = 0;
+
+        while ($cursor->lte($to)) {
+            $key = $cursor->toDateString();
+            $day = $allByDay[$key] ?? collect();
+            $out = (int) ($finalByDay[$key] ?? collect())->sum('out_qty');
+            $ng  = (int) $day->sum('ng_qty');
+            $in  = (int) $day->sum('in_qty');
+            $rwk = (int) $day->sum('rwk_qty');
+
+            if ($out > 0) {
+                $activeDays++;
+            }
+
+            $labels[]       = $cursor->format('d M');
+            $outByDay[]     = $out;
+            $ngByDay[]      = $ng;
+            $ngRateByDay[]  = $in > 0 ? round($ng / $in * 100, 2) : 0;
+            $rwkRateByDay[] = $in > 0 ? round($rwk / $in * 100, 2) : 0;
+            $cursor->addDay();
+        }
+
+        // ----- Per item -----
+        $this->itemRows = $rows->groupBy('itm_cd')->map(function ($g, $code) use ($isFinal) {
+            $finalG = $g->filter($isFinal);
+            $in = (int) $g->sum('in_qty');
+            $ng = (int) $g->sum('ng_qty');
+            return [
+                'code'    => $code,
+                'name'    => $code,
+                'final'   => $finalG->first()->proc_nm ?? '-',
+                'output'  => (int) $finalG->sum('out_qty'),
+                'ng'      => $ng,
+                'ng_rate' => $in > 0 ? round($ng / $in * 100, 2) : 0,
+            ];
+        })->sortByDesc('output')->values()->all();
+
+        $ngItems = collect($this->itemRows)->where('ng', '>', 0)->values();
+
+        $this->kpi = [
+            'output'    => $totalOut,
+            'avg_daily' => $activeDays > 0 ? (int) round($totalOut / $activeDays) : 0,
+            'ng'        => $totalNg,
+            'ng_rate'   => $totalIn > 0 ? round($totalNg / $totalIn * 100, 2) : 0,
+            'items'     => count($this->itemRows),
+            'alert_pct' => self::NG_ALERT_PCT,
+        ];
+
+        // ----- Daily trend -----
         $labels = [];
         $outByDay = [];
         $ngByDay = [];
