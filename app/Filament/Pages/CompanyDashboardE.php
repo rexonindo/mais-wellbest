@@ -56,6 +56,16 @@ class CompanyDashboardE extends Page
     public array $ngCatRows = [];
     public array $ngCatSumRows = [];    
 
+    /** Property/chart suffix => PCB group passed to the stored procedures ('' = ALL). */
+    private const NG_GROUPS = [
+        ''    => '',
+        'DS'  => 'DOUBLE SIDE',
+        'DSH' => 'DOUBLE SIDE HASL',
+        'SSC' => 'SINGLE SIDE CARBON',
+        'SSR' => 'SINGLE SIDE REGULAR',
+        'OTH' => 'OTHER',
+    ];
+
     public function mount()
     {
         $this->dateTo   = now()->toDateString();
@@ -83,6 +93,94 @@ class CompanyDashboardE extends Page
         $this->dispatch('dashboard-updated', charts: $this->charts);
     }
 
+    // =====================================================================
+    // Stored procedure helpers
+    // =====================================================================
+
+    /** CALL a procedure with as many placeholders as there are arguments. */
+    private function callProc(string $proc, array $args): array
+    {
+        $placeholders = implode(', ', array_fill(0, count($args), '?'));
+        return DB::select("CALL {$proc}({$placeholders})", $args);
+    }
+
+    private function loadSurfaceCards(array $args): void
+    {
+        $rows = collect($this->callProc('production_total_grp_dash', $args))
+            ->keyBy('itm_grp_surface');
+
+        foreach (['SINGLE', 'DOUBLE', 'OTHER'] as $surface) {
+            $r = $rows[$surface] ?? null;
+
+            $this->{'ttlProduct' . $surface} = $r->ttl_product ?? 0;
+            $this->{'ttlMachine' . $surface} = $r->ttl_machine ?? 0;
+            $this->{'ttlPlanQty' . $surface} = $r->ttl_plan_qty ?? 0;
+            $this->{'ttlInQty' . $surface}   = $r->ttl_in_qty ?? 0;
+            $this->{'ttlOutQty' . $surface}  = $r->ttl_out_qty ?? 0;
+            $this->{'ttlWIPQty' . $surface}  = $r->ttl_wip_qty ?? 0;
+            $this->{'ttlOSQty' . $surface}   = $r->ttl_os_qty ?? 0;
+        }
+    }
+    
+    private function loadWoCards(array $args): void
+    {
+        $wo = $this->callProc('wo_total_qty_dash', $args)[0] ?? null;
+
+        $this->ttlPlanQtyWO  = $wo->ttl_plan_qty ?? 0;
+        $this->ttlInQtyWO    = $wo->ttl_in_qty ?? 0;
+        $this->ttlOutQtyWO   = $wo->ttl_out_qty ?? 0;
+        $this->ttlOSQtyWO    = $wo->ttl_os_qty ?? 0;
+        $this->ttlNotInQtyWO = $wo->ttl_notin_qty ?? 0;
+    }
+
+    /** Detail rows: one row per defect name. $prefix = 'ng' or 'rwk'. */
+    private function catDetail(string $proc, string $prefix, array $args): array
+    {
+        return collect($this->callProc($proc, $args))
+            ->map(fn ($r) => [
+                'cat'   => (string) $r->{"{$prefix}_cat"},
+                'name'  => (string) $r->{"{$prefix}_nm"},
+                'qty'   => (int) $r->{"{$prefix}_qty"},
+                'ratio' => round(((float) ($r->{"{$prefix}_ratio"} ?? 0)) * 100, 2),
+                'std'   => round(((float) ($r->{"{$prefix}_std"} ?? 0)) * 100, 2),
+            ])->all();
+    }
+
+    /** Summary rows: one row per category. $prefix = 'ng' or 'rwk'. */
+    private function catSum(string $proc, string $prefix, array $args): array
+    {
+        return collect($this->callProc($proc, $args))
+            ->map(fn ($r) => [
+                'cat'   => (string) $r->{"{$prefix}_cat"},
+                'qty'   => (int) $r->{"{$prefix}_qty"},
+                'ratio' => round(((float) ($r->{"{$prefix}_ratio"} ?? 0)) * 100, 2),
+                'std'   => round(((float) ($r->{"{$prefix}_std"} ?? 0)) * 100, 2),
+            ])->sortByDesc('qty')->values()->all();
+    }
+
+    private function detailChart(array $rows): array
+    {
+        $c = collect($rows);
+        return [
+            'labels' => $c->pluck('name')->all(),
+            'cats'   => $c->pluck('cat')->all(),
+            'qty'    => $c->pluck('qty')->all(),
+            'ratio'  => $c->pluck('ratio')->all(),
+            'std'    => $c->pluck('std')->all(),
+        ];
+    }
+
+    private function sumChart(array $rows): array
+    {
+        $c = collect($rows);
+        return [
+            'labels' => $c->pluck('cat')->all(),
+            'qty'    => $c->pluck('qty')->all(),
+            'ratio'  => $c->pluck('ratio')->all(),
+            'std'    => $c->pluck('std')->all(),
+        ];
+    }    
+
     private function loadData(): void
     {
         $from = Carbon::parse($this->dateFrom)->startOfDay();
@@ -91,87 +189,31 @@ class CompanyDashboardE extends Page
             [$from, $to] = [$to->copy()->startOfDay(), $from->copy()->endOfDay()];
         }
         
-        // ----- NG ratio by category (stored procedures) -----
-        $pFrom = $from->format('Y-m-d H:i:s');
-        $pTo   = $to->format('Y-m-d H:i:s');
-        $pItem = (string) ($this->itemFilter ?? '');
-        $pCust = (string) ($this->customerFilter ?? '');
-
-        // ----NG------------------------------------------------------------
-        $this->ngCatRows = collect(DB::select(
-            'CALL ng_detail_ratio_by_category_dash(?, ?, ?, ?)',
-            [$pFrom, $pTo, $pItem, $pCust]
-        ))
-            ->map(fn ($r) => [
-                'cat'   => (string) $r->ng_cat,
-                'name'  => (string) $r->ng_nm,
-                'qty'   => (int) $r->ng_qty,
-                'ratio' => round(((float) ($r->ng_ratio ?? 0)) * 100, 2),
-                'std'   => round(((float) $r->ng_std) * 100, 2),
-            ])->all();
-
-        $this->ngCatSumRows = collect(DB::select(
-            'CALL ng_detail_ratio_by_category_sum_dash(?, ?, ?, ?)',
-            [$pFrom, $pTo, $pItem, $pCust]
-        ))
-            ->map(fn ($r) => [
-                'cat'   => (string) $r->ng_cat,
-                'qty'   => (int) $r->ng_qty,
-                'ratio' => round(((float) ($r->ng_ratio ?? 0)) * 100, 2),
-                'std'   => round(((float) $r->ng_std) * 100, 2),
-            ])->sortByDesc('qty')->values()->all();
-
-        // ----RWK------------------------------------------------------------          
-        $this-> rwkCatRows = collect(DB::select(
-            'CALL rwk_detail_ratio_by_category_dash(?, ?, ?, ?)',
-            [$pFrom, $pTo, $pItem, $pCust]
-        ))
-            ->map(fn ($r) => [
-                'cat'   => (string) $r->rwk_cat,
-                'name'  => (string) $r->rwk_nm,
-                'qty'   => (int) $r->rwk_qty,
-                'ratio' => round(((float) ($r->rwk_ratio ?? 0)) * 100, 2),
-                'std'   => round(((float) $r->rwk_std) * 100, 2),
-            ])->all();
-
-        $this->rwkCatSumRows = collect(DB::select(
-            'CALL rwk_detail_ratio_by_category_sum_dash(?, ?, ?, ?)',
-            [$pFrom, $pTo, $pItem, $pCust]
-        ))
-            ->map(fn ($r) => [
-                'cat'   => (string) $r->rwk_cat,
-                'qty'   => (int) $r->rwk_qty,
-                'ratio' => round(((float) ($r->rwk_ratio ?? 0)) * 100, 2),
-                'std'   => round(((float) $r->rwk_std) * 100, 2),
-            ])->sortByDesc('qty')->values()->all();
-        // ------------------------------------------------------------------
-        $this->charts = [
-            'ngCategory' => [
-                'labels' => collect($this->ngCatRows)->pluck('name')->all(),
-                'cats'   => collect($this->ngCatRows)->pluck('cat')->all(),
-                'qty'    => collect($this->ngCatRows)->pluck('qty')->all(),
-                'ratio'  => collect($this->ngCatRows)->pluck('ratio')->all(),
-                'std'    => collect($this->ngCatRows)->pluck('std')->all(),
-            ],
-            'ngCategorySum' => [
-                'labels' => collect($this->ngCatSumRows)->pluck('cat')->all(),
-                'qty'    => collect($this->ngCatSumRows)->pluck('qty')->all(),
-                'ratio'  => collect($this->ngCatSumRows)->pluck('ratio')->all(),
-                'std'    => collect($this->ngCatSumRows)->pluck('std')->all(),
-            ],
-            'rwkCategory' => [
-                'labels' => collect($this->rwkCatRows)->pluck('name')->all(),
-                'cats'   => collect($this->rwkCatRows)->pluck('cat')->all(),
-                'qty'    => collect($this->rwkCatRows)->pluck('qty')->all(),
-                'ratio'  => collect($this->rwkCatRows)->pluck('ratio')->all(),
-                'std'    => collect($this->rwkCatRows)->pluck('std')->all(),
-            ],
-            'rwkCategorySum' => [
-                'labels' => collect($this->rwkCatSumRows)->pluck('cat')->all(),
-                'qty'    => collect($this->rwkCatSumRows)->pluck('qty')->all(),
-                'ratio'  => collect($this->rwkCatSumRows)->pluck('ratio')->all(),
-                'std'    => collect($this->rwkCatSumRows)->pluck('std')->all(),
-            ],
+        // ----- NG / RWK ratio by category (stored procedures) -------------------------------
+        $base = [
+            $from->format('Y-m-d H:i:s'),
+            $to->format('Y-m-d H:i:s'),
+            (string) ($this->itemFilter ?? ''),
+            (string) ($this->customerFilter ?? ''),
         ];
+
+        $this->loadSurfaceCards($base);
+        $this->loadWoCards($base);  
+
+        foreach (self::NG_GROUPS as $suffix => $grp) {
+            $this->{'ngCatRows' . $suffix}    = $this->catDetail('ng_detail_ratio_by_category_dash', 'ng', [...$base, $grp]);
+            $this->{'ngCatSumRows' . $suffix} = $this->catSum('ng_detail_ratio_by_category_sum_dash', 'ng', [...$base, $grp]);
+
+            $this->{'rwkCatRows' . $suffix}    = $this->catDetail('rwk_detail_ratio_by_category_dash', 'rwk', [...$base, $grp]);
+            $this->{'rwkCatSumRows' . $suffix} = $this->catSum('rwk_detail_ratio_by_category_sum_dash', 'rwk', [...$base, $grp]);
+        }
+
+        // ngCategory/rwkCategory + suffix, ngCategorySum/rwkCategorySum + suffix
+        foreach (array_keys(self::NG_GROUPS) as $suffix) {
+            $this->charts['ngCategory' . $suffix]     = $this->detailChart($this->{'ngCatRows' . $suffix});
+            $this->charts['ngCategorySum' . $suffix]  = $this->sumChart($this->{'ngCatSumRows' . $suffix});
+            $this->charts['rwkCategory' . $suffix]    = $this->detailChart($this->{'rwkCatRows' . $suffix});
+            $this->charts['rwkCategorySum' . $suffix] = $this->sumChart($this->{'rwkCatSumRows' . $suffix});
+        }
     }
 }

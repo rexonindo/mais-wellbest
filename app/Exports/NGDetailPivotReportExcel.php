@@ -31,7 +31,7 @@ class NGDetailPivotReportExcel implements
 {
     protected Collection $data;
     protected string $reportTitle;
-    protected string $reportGroup;    
+    protected string $reportGroup;
     protected ?string $dateFrom = null;
     protected ?string $dateTo = null;
     protected array $columns = [];
@@ -118,7 +118,7 @@ class NGDetailPivotReportExcel implements
             if (in_array($col, [
                 'WO NO',
                 'PART NO',
-                'TYPE'
+                'GROUP ITEM'
             ])) {
 
                 $topHeader[] = $label;
@@ -232,7 +232,7 @@ class NGDetailPivotReportExcel implements
                     if (in_array($currentCol, [
                         'WO NO',
                         'PART NO',
-                        'TYPE',
+                        'GROUP ITEM',
                         'OUT QTY',
                         'FGS QTY'
                     ])) {
@@ -288,8 +288,6 @@ class NGDetailPivotReportExcel implements
                     }
                 }
 
-
-
                 /* ---------- AUTO SIZE ---------- */
 
                 foreach (range(1, $columnCount) as $i) {
@@ -308,7 +306,7 @@ class NGDetailPivotReportExcel implements
                 $sheet->setCellValue("A{$totalRow}", "TOTAL");
 
                 // dynamic numeric columns start after fixed cols
-                foreach (range(5, $columnCount) as $i) {
+                for ($i = 5; $i <= $columnCount; $i++) {
 
                     $col = Coordinate::stringFromColumnIndex($i);
 
@@ -324,7 +322,7 @@ class NGDetailPivotReportExcel implements
 
                 /* ---------- HIDE ZERO ---------- */
 
-                foreach (range(5, $columnCount) as $i) {
+                for ($i = 5; $i <= $columnCount; $i++) {
 
                     $colLetter = Coordinate::stringFromColumnIndex($i);
 
@@ -345,466 +343,416 @@ class NGDetailPivotReportExcel implements
                 ->setBorderStyle(Border::BORDER_THIN);
 
 
-                /* ---------- TOTAL NG BY GROUP SHEET ---------- */
+                /*
+                |==========================================================================
+                | SHEET : TOTAL NG BY GROUP  (split by GROUP ITEM)
+                |
+                | Left table  (A:F) : GROUP ITEM | CATEGORY | NG NAME | NG QTY | NG RATIO | STANDARD
+                | Right table (H:L) : GROUP ITEM | CATEGORY | NG QTY | NG RATIO | STANDARD
+                | Charts      (O:AG): per GROUP ITEM -> NG RATIO CHART + NG RATIO BY CATEGORY
+                |                     side by side in the same row
+                |==========================================================================
+                */
 
                 $spreadsheet = $sheet->getParent();
 
-                /*
-                |--------------------------------------------------------------------------
-                | Create Chart Sheet
-                |--------------------------------------------------------------------------
-                */
-
+                $csTitle    = 'TOTAL NG BY GROUP';
                 $chartSheet = $spreadsheet->createSheet();
-                $chartSheet->setTitle('TOTAL NG BY GROUP');
+                $chartSheet->setTitle($csTitle);
 
-                /*
-                |--------------------------------------------------------------------------
-                | SHEET TITLE
-                |--------------------------------------------------------------------------
-                */
+                $ref = fn (string $range) => "'{$csTitle}'!{$range}";
 
-                $chartSheet->mergeCells('A1:D1');
+                $fmtQty   = '#,##0';
+                $fmtRatio = '0.00%';
+                $noGroup  = 'NO GROUP';
 
+                /* ---------- SHEET TITLE ---------- */
+
+                $chartSheet->mergeCells('A1:F1');
                 $chartSheet->setCellValue('A1', 'TOTAL NG BY ' . $this->reportGroup);
-
-                $chartSheet->getStyle('A1')->getFont()
-                    ->setBold(true)
-                    ->setSize(16);
-
+                $chartSheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
                 $chartSheet->getStyle('A1')->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_LEFT)
                     ->setVertical(Alignment::VERTICAL_CENTER);
 
-                /*
-                |--------------------------------------------------------------------------
-                | Build Chart Data
-                |--------------------------------------------------------------------------
-                */
+                /* ---------- HEADERS ---------- */
 
-                $chartSheet->setCellValue('A3', $this->reportGroup);
-                $chartSheet->setCellValue('B3', 'NG NAME');
-                $chartSheet->setCellValue('C3', 'NG QTY');
-                $chartSheet->setCellValue('D3', 'NG RATIO');
-                $chartSheet->getStyle('A3:D3')->getFont()->setBold(true);     
+                $chartSheet->fromArray([
+                    'GROUP ITEM', $this->reportGroup, 'NG NAME', 'NG QTY', 'NG RATIO', 'STANDARD (0.90%)',
+                ], null, 'A3');
 
-                $chartRow = 4;
+                $chartSheet->fromArray([
+                    'GROUP ITEM', $this->reportGroup, 'NG QTY', 'NG RATIO', 'STANDARD (0.90%)',
+                ], null, 'H3');
 
-                /*
-                |--------------------------------------------------------------------------
-                | Get TOTAL OUT QTY (LINUX SAFE)
-                |--------------------------------------------------------------------------
-                */
-
-                $inQtyColIndex = array_search('OUT QTY', $this->columns);
-
-                $totalInQty = 0;
-
-                if ($inQtyColIndex !== false) {
-
-                    $inQtyColLetter = Coordinate::stringFromColumnIndex(
-                        $inQtyColIndex + 1
-                    );
-
-                    for ($r = $dataStartRow; $r <= $dataEndRow; $r++) {
-
-                        $cellValue = $sheet
-                            ->getCell("{$inQtyColLetter}{$r}")
-                            ->getValue();
-
-                        $totalInQty += (float) $cellValue;
-                    }
+                foreach (['A3:F3', 'H3:L3'] as $hdr) {
+                    $chartSheet->getStyle($hdr)->getFont()->setBold(true);
+                    $chartSheet->getStyle($hdr)->getAlignment()
+                        ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+                        ->setVertical(Alignment::VERTICAL_CENTER);
+                    $chartSheet->getStyle($hdr)->getBorders()->getAllBorders()
+                        ->setBorderStyle(Border::BORDER_THIN);
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | NG totals grouped by NG NAME only (ignores process)
-                | Used by the "TOTAL NG BY NAME" sheet below
-                |--------------------------------------------------------------------------
-                */
-                $ngNameTotals = [];
+                /* ---------- Locate GROUP ITEM / OUT QTY columns on the detail sheet ---------- */
 
-                /*
-                |--------------------------------------------------------------------------
-                | Sum TOTAL per dynamic column
-                |--------------------------------------------------------------------------
-                */
+                $outIdx   = array_search('OUT QTY', $this->columns);
+                $groupIdx = array_search('GROUP ITEM', $this->columns);
 
-                $groupTotals = [];
-                $chartRows = [];
+                $outCol   = $outIdx   !== false ? Coordinate::stringFromColumnIndex($outIdx + 1)   : null;
+                $groupCol = $groupIdx !== false ? Coordinate::stringFromColumnIndex($groupIdx + 1) : null;
 
-                foreach (range(5, $columnCount) as $i) {
+                /* ---------- GROUP ITEM per row + OUT QTY per GROUP ITEM (LINUX SAFE) ---------- */
+
+                $rowGroup    = [];
+                $groupOutQty = [];
+
+                for ($r = $dataStartRow; $r <= $dataEndRow; $r++) {
+
+                    $g = $groupCol
+                        ? trim((string) $sheet->getCell("{$groupCol}{$r}")->getValue())
+                        : '';
+
+                    if ($g === '') {
+                        $g = $noGroup;
+                    }
+
+                    $rowGroup[$r] = $g;
+
+                    $groupOutQty[$g] = ($groupOutQty[$g] ?? 0)
+                        + ($outCol ? (float) $sheet->getCell("{$outCol}{$r}")->getValue() : 0);
+                }
+
+                $totalInQty = array_sum($groupOutQty);
+
+                /* ---------- NG QTY per GROUP ITEM / CATEGORY / NG NAME ---------- */
+
+                $ngNameTotals = [];   // used by "TOTAL NG BY NAME" sheet (all groups)
+                $detail       = [];   // [group][] = ['div' => , 'ng' => , 'qty' => ]
+                $catTotals    = [];   // [group][category] = qty
+
+                for ($i = 5; $i <= $columnCount; $i++) {
 
                     $colName = $this->columns[$i - 1] ?? '';
+                    $upper   = strtoupper(trim($colName));
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | SKIP OUT QTY COLUMN
-                    |--------------------------------------------------------------------------
-                    */
-                    if (strtoupper(trim($colName)) == 'OUT QTY' || strtoupper(trim($colName)) == 'FGS QTY') {
+                    if ($upper === 'OUT QTY' || $upper === 'FGS QTY' || $upper === 'GROUP ITEM') {
                         continue;
                     }
 
                     $colLetter = Coordinate::stringFromColumnIndex($i);
 
-                    /*
-                    Convert:
-                    PROCNAME_NGNAME
-                    into NGNAME only
-                    */
                     if (preg_match('/^(.*?)_(.*)$/', $colName, $match)) {
-
-                        $divName = strtoupper(
-                            str_replace('_', ' ', $match[1])
-                        );
-
-                        $ngName = strtoupper(
-                            str_replace('_', ' ', $match[2])
-                        );
-
+                        $divName = strtoupper(str_replace('_', ' ', $match[1]));
+                        $ngName  = strtoupper(str_replace('_', ' ', $match[2]));
                     } else {
-
                         $divName = '';
-                        $ngName = $colName;
+                        $ngName  = $colName;
                     }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | TOTAL NG QTY (LINUX SAFE)
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $ngQty = 0;
+                    $perGroup = [];
 
                     for ($r = $dataStartRow; $r <= $dataEndRow; $r++) {
 
-                        $cellValue = $sheet
-                            ->getCell("{$colLetter}{$r}")
-                            ->getValue();
+                        $v = (float) $sheet->getCell("{$colLetter}{$r}")->getValue();
 
-                        $ngQty += (float) $cellValue;
+                        if ($v != 0) {
+                            $perGroup[$rowGroup[$r]] = ($perGroup[$rowGroup[$r]] ?? 0) + $v;
+                        }
                     }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | Accumulate by NG NAME (for new sheet)
-                    |--------------------------------------------------------------------------
-                    */
+                    foreach ($perGroup as $g => $qty) {
 
-                    if ($ngQty != 0) {
-
-                        $ngNameTotals[$ngName] =
-                            ($ngNameTotals[$ngName] ?? 0) + $ngQty;
-
-                        $groupKey = $divName !== '' ? $divName : 'OTHER';
-                        $groupTotals[$groupKey] = ($groupTotals[$groupKey] ?? 0) + $ngQty;
-                    }                    
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | Percentage
-                    |--------------------------------------------------------------------------
-                    */
-
-                    if ($totalInQty > 0) {
-
-                        $totalValue = $ngQty / $totalInQty;
-
-                    } else {
-
-                        $totalValue = 0;
-                    }
-
-                    /*
-                    Skip empty totals
-                    */
-                    if ((float)$totalValue == 0) {
-                        continue;
-                    }
-
-                    $chartRows[] = [
-                        'div'   => $divName,
-                        'ng'    => $ngName,
-                        'qty'   => $ngQty,
-                        'ratio' => $totalValue,
-                    ];
-
-                }
-
-                // Sort by category A-Z (blank category last); within a category the original column order is kept
-                usort($chartRows, function ($a, $b) {
-                    if ($a['div'] === '' && $b['div'] !== '') return 1;
-                    if ($b['div'] === '' && $a['div'] !== '') return -1;
-                    return strnatcasecmp($a['div'], $b['div']);
-                });
-
-                $prevDiv     = null;
-                $divStartRow = $chartRow;
-
-                foreach ($chartRows as $r) {
-
-                    // Category changed: close the previous group and merge it
-                    if ($r['div'] !== $prevDiv) {
-
-                        if ($prevDiv !== null && $prevDiv !== '' && ($chartRow - 1) > $divStartRow) {
-                            $chartSheet->mergeCells("A{$divStartRow}:A" . ($chartRow - 1));
+                        if ($qty == 0) {
+                            continue;
                         }
 
-                        $divStartRow = $chartRow;
-                        $prevDiv     = $r['div'];
+                        $ngNameTotals[$ngName] = ($ngNameTotals[$ngName] ?? 0) + $qty;
 
-                        $chartSheet->setCellValue("A{$chartRow}", $r['div']);
+                        $detail[$g][] = [
+                            'div' => $divName,
+                            'ng'  => $ngName,
+                            'qty' => $qty,
+                        ];
+
+                        $catKey = $divName !== '' ? $divName : 'OTHER';
+                        $catTotals[$g][$catKey] = ($catTotals[$g][$catKey] ?? 0) + $qty;
                     }
-
-                    $chartSheet->setCellValue("B{$chartRow}", $r['ng']);
-                    $chartSheet->setCellValue("C{$chartRow}", $r['qty']);
-                    $chartSheet->setCellValue("D{$chartRow}", $r['ratio']);
-
-                    $chartSheet->getStyle("C{$chartRow}")
-                        ->getNumberFormat()->setFormatCode('#,##0');
-                    $chartSheet->getStyle("D{$chartRow}")
-                        ->getNumberFormat()->setFormatCode('0.00%');
-
-                    $chartRow++;
                 }
 
-                // Merge the last group
-                if ($prevDiv !== null && $prevDiv !== '' && ($chartRow - 1) > $divStartRow) {
-                    $chartSheet->mergeCells("A{$divStartRow}:A" . ($chartRow - 1));
+                /* ---------- SORT : GROUP ITEM, CATEGORY, NG NAME ---------- */
+
+                uksort($detail, function ($a, $b) use ($noGroup) {
+                    if ($a === $noGroup && $b !== $noGroup) return 1;
+                    if ($b === $noGroup && $a !== $noGroup) return -1;
+                    return strnatcasecmp((string) $a, (string) $b);
+                });
+
+                foreach ($detail as $g => $items) {
+                    usort($items, function ($a, $b) {
+                        // blank category last
+                        if ($a['div'] === '' && $b['div'] !== '') return 1;
+                        if ($b['div'] === '' && $a['div'] !== '') return -1;
+                        return strnatcasecmp($a['div'], $b['div'])
+                            ?: strnatcasecmp($a['ng'], $b['ng']);
+                    });
+                    $detail[$g] = $items;
                 }
 
-                /* ---------- TOTAL ROW + STANDARD COLUMN ---------- */
+                /* ---------- Chart builder (bar = ratio, line = standard) ---------- */
 
-                $grandNgQty   = array_sum($groupTotals);
-                $grandNgRatio = $totalInQty > 0 ? $grandNgQty / $totalInQty : 0;
+                $makeChart = function (
+                    string $name,
+                    string $title,
+                    string $catRange,
+                    string $valLabelCell,
+                    string $valRange,
+                    string $stdLabelCell,
+                    string $stdRange,
+                    int $count
+                ) use ($ref) {
 
-                if ($chartRow > 4) {
-
-                    $chartSheet->setCellValue("A{$chartRow}", 'TOTAL');
-                    $chartSheet->setCellValue("C{$chartRow}", $grandNgQty);
-                    $chartSheet->setCellValue("D{$chartRow}", $grandNgRatio);
-
-                    $chartSheet->getStyle("C{$chartRow}")->getNumberFormat()->setFormatCode('#,##0');
-                    $chartSheet->getStyle("D{$chartRow}")->getNumberFormat()->setFormatCode('0.00%');
-                    $chartSheet->getStyle("A{$chartRow}:E{$chartRow}")->getFont()->setBold(true);
-
-                    $chartRow++;
-                }
-
-                $chartSheet->setCellValue('E3', 'STANDARD (0.90%)');
-                $chartSheet->getStyle('E3')->getFont()->setBold(true);
-
-                for ($r = 4; $r < $chartRow; $r++) {
-                    $chartSheet->setCellValue("E{$r}", $this->ngStandard);
-                    $chartSheet->getStyle("E{$r}")->getNumberFormat()->setFormatCode('0.00%');
-                }
-
-                /*
-                |--------------------------------------------------------------------------
-                | Auto Size
-                |--------------------------------------------------------------------------
-                */
-
-                $chartSheet->getColumnDimension('A')->setAutoSize(true);
-                $chartSheet->getColumnDimension('B')->setAutoSize(true);
-                $chartSheet->getColumnDimension('C')->setAutoSize(true);
-                $chartSheet->getColumnDimension('D')->setAutoSize(true);
-                $chartSheet->getColumnDimension('E')->setAutoSize(true);
-
-                if ($chartRow > 4) {
-                    $chartSheet->getStyle("A4:E" . ($chartRow - 1))
-                        ->getAlignment()
-                        ->setVertical(Alignment::VERTICAL_CENTER);
-                    $chartSheet->getStyle("A3:E" . ($chartRow - 1))
-                        ->getBorders()
-                        ->getAllBorders()
-                        ->setBorderStyle(Border::BORDER_THIN);
-                }              
-
-                /*
-                |--------------------------------------------------------------------------
-                | Create Chart
-                |--------------------------------------------------------------------------
-                */
-
-                $dataSeriesLabels = [
-                    new DataSeriesValues(
-                        DataSeriesValues::DATASERIES_TYPE_STRING,
-                        "'TOTAL NG BY GROUP'!\$D\$3",
-                        null,
-                        1
-                    )
-                ];
-
-                $lastRow = $chartRow - 1;
-                $count   = $chartRow - 4;
-
-                $xAxisTickValues = [
-                    new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING,
-                        "'TOTAL NG BY GROUP'!\$B\$4:\$B\${$lastRow}", null, $count)
-                ];
-
-                /* Bar series: NG RATIO */
-                $barSeries = new DataSeries(
-                    DataSeries::TYPE_BARCHART,
-                    DataSeries::GROUPING_CLUSTERED,
-                    [0],
-                    [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, "'TOTAL NG BY GROUP'!\$D\$3", null, 1)],
-                    $xAxisTickValues,
-                    [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER,
-                        "'TOTAL NG BY GROUP'!\$D\$4:\$D\${$lastRow}", '0.00%', $count)]
-                );
-                $barSeries->setPlotDirection(DataSeries::DIRECTION_COL);
-
-                /* Line series: STANDARD 0.90% */
-                $stdValues = new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER,
-                    "'TOTAL NG BY GROUP'!\$E\$4:\$E\${$lastRow}", '0.00%', $count);
-                $stdValues->setPointMarker('square');
-
-                $lineSeries = new DataSeries(
-                    DataSeries::TYPE_LINECHART,
-                    DataSeries::GROUPING_STANDARD,
-                    [1],
-                    [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, "'TOTAL NG BY GROUP'!\$E\$3", null, 1)],
-                    $xAxisTickValues,
-                    [$stdValues]
-                );
-                $lineSeries->setPlotDirection(DataSeries::DIRECTION_COL);
-                $lineSeries->setSmoothLine(false);
-
-                $plotArea = new PlotArea(null, [$barSeries, $lineSeries]);
-
-                $legend = new Legend(Legend::POSITION_BOTTOM, null, false);
-   
-                $title = new Title('NG RATIO CHART');
-
-                $chart = new Chart(
-                    'ng_chart',
-                    $title,
-                    $legend,
-                    $plotArea
-                );
-
-                /*
-                |--------------------------------------------------------------------------
-                | Chart Position
-                |--------------------------------------------------------------------------
-                */
-
-                $chart->setTopLeftPosition('L2');
-                $chart->setBottomRightPosition('U20');
-
-                /*
-                |--------------------------------------------------------------------------
-                | Add Chart
-                |--------------------------------------------------------------------------
-                */
-
-                $chartSheet->addChart($chart);
-
-                /* ---------- NG RATIO BY GROUP (summary table + chart) ---------- */
-
-                arsort($groupTotals);
-
-                $chartSheet->setCellValue('G3', $this->reportGroup);
-                $chartSheet->setCellValue('H3', 'NG QTY');
-                $chartSheet->setCellValue('I3', 'NG RATIO');
-
-                $chartSheet->getStyle('G3:I3')->getFont()->setBold(true);
-                $chartSheet->getStyle('G3:I3')->getAlignment()
-                    ->setHorizontal(Alignment::HORIZONTAL_CENTER)
-                    ->setVertical(Alignment::VERTICAL_CENTER);
-
-                $grpRow = 4;
-
-                foreach ($groupTotals as $grpName => $grpQty) {
-
-                    $chartSheet->setCellValue("G{$grpRow}", $grpName);
-                    $chartSheet->setCellValue("H{$grpRow}", $grpQty);
-                    $chartSheet->setCellValue(
-                        "I{$grpRow}",
-                        $totalInQty > 0 ? $grpQty / $totalInQty : 0
-                    );
-
-                    $chartSheet->getStyle("H{$grpRow}")
-                        ->getNumberFormat()->setFormatCode('#,##0');
-                    $chartSheet->getStyle("I{$grpRow}")
-                        ->getNumberFormat()->setFormatCode('0.00%');
-
-                    $grpRow++;
-                }
-
-                /* TOTAL row */
-                $chartSheet->setCellValue("G{$grpRow}", 'TOTAL');
-                $chartSheet->setCellValue("H{$grpRow}", array_sum($groupTotals));
-                $chartSheet->setCellValue("I{$grpRow}", $totalInQty > 0 ? array_sum($groupTotals) / $totalInQty : 0);
-                $chartSheet->getStyle("H{$grpRow}")->getNumberFormat()->setFormatCode('#,##0');
-                $chartSheet->getStyle("I{$grpRow}")->getNumberFormat()->setFormatCode('0.00%');
-                $chartSheet->getStyle("G{$grpRow}:J{$grpRow}")->getFont()->setBold(true);
-                $grpRow++;
-
-                /* STANDARD column */
-                $chartSheet->setCellValue('J3', 'STANDARD (0.90%)');
-                $chartSheet->getStyle('J3')->getFont()->setBold(true);
-                for ($r = 4; $r < $grpRow; $r++) {
-                    $chartSheet->setCellValue("J{$r}", $this->ngStandard);
-                    $chartSheet->getStyle("J{$r}")->getNumberFormat()->setFormatCode('0.00%');
-                }
-
-                $grpLast = $grpRow - 1;
-
-                $chartSheet->getColumnDimension('G')->setAutoSize(true);
-                $chartSheet->getColumnDimension('H')->setAutoSize(true);
-                $chartSheet->getColumnDimension('I')->setAutoSize(true);
-                $chartSheet->getColumnDimension('J')->setAutoSize(true);
-
-                if ($grpLast >= 4) {
-
-                    $chartSheet->getStyle("G3:J{$grpLast}")
-                        ->getBorders()->getAllBorders()->setBorderStyle(Border::BORDER_THIN);
-
-                    $grpCount = $grpLast - 3;
-
-                    $grpCategories = [
+                    $categories = [
                         new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING,
-                            "'TOTAL NG BY GROUP'!\$G\$4:\$G\${$grpLast}", null, $grpCount)
+                            $ref($catRange), null, $count)
                     ];
 
-                    $grpBar = new DataSeries(
-                        DataSeries::TYPE_BARCHART, DataSeries::GROUPING_CLUSTERED, [0],
-                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, "'TOTAL NG BY GROUP'!\$I\$3", null, 1)],
-                        $grpCategories,
-                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER,
-                            "'TOTAL NG BY GROUP'!\$I\$4:\$I\${$grpLast}", '0.00%', $grpCount)]
+                    $bar = new DataSeries(
+                        DataSeries::TYPE_BARCHART,
+                        DataSeries::GROUPING_CLUSTERED,
+                        [0],
+                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $ref($valLabelCell), null, 1)],
+                        $categories,
+                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER, $ref($valRange), '0.00%', $count)]
                     );
-                    $grpBar->setPlotDirection(DataSeries::DIRECTION_COL);
+                    $bar->setPlotDirection(DataSeries::DIRECTION_COL);
 
-                    $grpStdValues = new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER,
-                        "'TOTAL NG BY GROUP'!\$J\$4:\$J\${$grpLast}", '0.00%', $grpCount);
-                    $grpStdValues->setPointMarker('square');
+                    $stdValues = new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER,
+                        $ref($stdRange), '0.00%', $count);
+                    $stdValues->setPointMarker('square');
 
-                    $grpLine = new DataSeries(
-                        DataSeries::TYPE_LINECHART, DataSeries::GROUPING_STANDARD, [1],
-                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, "'TOTAL NG BY GROUP'!\$J\$3", null, 1)],
-                        $grpCategories,
-                        [$grpStdValues]
+                    $line = new DataSeries(
+                        DataSeries::TYPE_LINECHART,
+                        DataSeries::GROUPING_STANDARD,
+                        [1],
+                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $ref($stdLabelCell), null, 1)],
+                        $categories,
+                        [$stdValues]
                     );
-                    $grpLine->setPlotDirection(DataSeries::DIRECTION_COL);
-                    $grpLine->setSmoothLine(false);
+                    $line->setPlotDirection(DataSeries::DIRECTION_COL);
+                    $line->setSmoothLine(false);
 
-                    $grpChart = new Chart(
-                        'ng_ratio_by_group_chart',
-                        new Title('NG RATIO BY ' . $this->reportGroup),
+                    return new Chart(
+                        $name,
+                        new Title($title),
                         new Legend(Legend::POSITION_BOTTOM, null, false),
-                        new PlotArea(null, [$grpBar, $grpLine])
+                        new PlotArea(null, [$bar, $line])
                     );
+                };
 
-                    $grpChart->setTopLeftPosition('L22');
-                    $grpChart->setBottomRightPosition('U40');
+                /* ---------- WRITE BLOCKS PER GROUP ITEM ---------- */
 
-                    $chartSheet->addChart($grpChart);
+                $row          = 4;
+                $nextChartRow = 3;
+                $chartNo      = 0;
+                $chartHeight  = 18;
+
+                foreach ($detail as $g => $items) {
+
+                    $outQty = $groupOutQty[$g] ?? 0;
+                    $ratio  = fn ($q) => $outQty > 0 ? $q / $outQty : 0;
+
+                    $blockStart = $row;
+
+                    /* ----- Left table : detail by CATEGORY / NG NAME ----- */
+
+                    $r        = $blockStart;
+                    $prevDiv  = null;
+                    $divStart = $r;
+
+                    foreach ($items as $it) {
+
+                        if ($it['div'] !== $prevDiv) {
+
+                            if ($prevDiv !== null && $prevDiv !== '' && ($r - 1) > $divStart) {
+                                $chartSheet->mergeCells("B{$divStart}:B" . ($r - 1));
+                            }
+
+                            $divStart = $r;
+                            $prevDiv  = $it['div'];
+
+                            $chartSheet->setCellValue("B{$r}", $it['div']);
+                        }
+
+                        $chartSheet->setCellValue("C{$r}", $it['ng']);
+                        $chartSheet->setCellValue("D{$r}", $it['qty']);
+                        $chartSheet->setCellValue("E{$r}", $ratio($it['qty']));
+                        $chartSheet->setCellValue("F{$r}", $this->ngStandard);
+
+                        $r++;
+                    }
+
+                    if ($prevDiv !== null && $prevDiv !== '' && ($r - 1) > $divStart) {
+                        $chartSheet->mergeCells("B{$divStart}:B" . ($r - 1));
+                    }
+
+                    // GROUP ITEM subtotal row
+                    $sub1     = $r;
+                    $groupQty = array_sum(array_column($items, 'qty'));
+
+                    $chartSheet->setCellValue("C{$sub1}", 'TOTAL');
+                    $chartSheet->setCellValue("D{$sub1}", $groupQty);
+                    $chartSheet->setCellValue("E{$sub1}", $ratio($groupQty));
+                    $chartSheet->setCellValue("F{$sub1}", $this->ngStandard);
+
+                    // GROUP ITEM cell (merged across the whole block)
+                    $chartSheet->setCellValueExplicit(
+                        "A{$blockStart}",
+                        (string) $g,
+                        \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+                    );
+                    if ($sub1 > $blockStart) {
+                        $chartSheet->mergeCells("A{$blockStart}:A{$sub1}");
+                    }
+
+                    /* ----- Right table : summary by CATEGORY (same starting row) ----- */
+
+                    $cats = $catTotals[$g] ?? [];
+                    arsort($cats);
+
+                    $r2 = $blockStart;
+
+                    foreach ($cats as $catName => $catQty) {
+                        $chartSheet->setCellValue("I{$r2}", $catName);
+                        $chartSheet->setCellValue("J{$r2}", $catQty);
+                        $chartSheet->setCellValue("K{$r2}", $ratio($catQty));
+                        $chartSheet->setCellValue("L{$r2}", $this->ngStandard);
+                        $r2++;
+                    }
+
+                    $sub2 = $r2;
+
+                    $chartSheet->setCellValue("I{$sub2}", 'TOTAL');
+                    $chartSheet->setCellValue("J{$sub2}", $groupQty);
+                    $chartSheet->setCellValue("K{$sub2}", $ratio($groupQty));
+                    $chartSheet->setCellValue("L{$sub2}", $this->ngStandard);
+
+                    $chartSheet->setCellValueExplicit(
+                        "H{$blockStart}",
+                        (string) $g,
+                        \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+                    );
+                    if ($sub2 > $blockStart) {
+                        $chartSheet->mergeCells("H{$blockStart}:H{$sub2}");
+                    }
+
+                    /* ----- Styles ----- */
+
+                    $chartSheet->getStyle("D{$blockStart}:D{$sub1}")->getNumberFormat()->setFormatCode($fmtQty);
+                    $chartSheet->getStyle("E{$blockStart}:F{$sub1}")->getNumberFormat()->setFormatCode($fmtRatio);
+                    $chartSheet->getStyle("J{$blockStart}:J{$sub2}")->getNumberFormat()->setFormatCode($fmtQty);
+                    $chartSheet->getStyle("K{$blockStart}:L{$sub2}")->getNumberFormat()->setFormatCode($fmtRatio);
+
+                    $chartSheet->getStyle("B{$sub1}:F{$sub1}")->getFont()->setBold(true);
+                    $chartSheet->getStyle("I{$sub2}:L{$sub2}")->getFont()->setBold(true);
+                    $chartSheet->getStyle("A{$blockStart}:A{$sub1}")->getFont()->setBold(true);
+                    $chartSheet->getStyle("H{$blockStart}:H{$sub2}")->getFont()->setBold(true);
+
+                    $chartSheet->getStyle("A{$blockStart}:F{$sub1}")->getAlignment()
+                        ->setVertical(Alignment::VERTICAL_CENTER);
+                    $chartSheet->getStyle("H{$blockStart}:L{$sub2}")->getAlignment()
+                        ->setVertical(Alignment::VERTICAL_CENTER);
+
+                    $chartSheet->getStyle("A{$blockStart}:F{$sub1}")->getBorders()->getAllBorders()
+                        ->setBorderStyle(Border::BORDER_THIN);
+                    $chartSheet->getStyle("H{$blockStart}:L{$sub2}")->getBorders()->getAllBorders()
+                        ->setBorderStyle(Border::BORDER_THIN);
+
+                    /* ----- Charts for this GROUP ITEM (same row, side by side) ----- */
+
+                    $chartNo++;
+
+                    // align with the block when possible, never overlap the previous pair
+                    $chartTop    = max($blockStart, $nextChartRow);
+                    $chartBottom = $chartTop + $chartHeight;
+
+                    $count1 = $sub1 - $blockStart + 1;
+                    $count2 = $sub2 - $blockStart + 1;
+
+                    $ratioChart = $makeChart(
+                        "ng_chart_{$chartNo}",
+                        "NG RATIO CHART - {$g}",
+                        "\$C\${$blockStart}:\$C\${$sub1}",
+                        '$E$3',
+                        "\$E\${$blockStart}:\$E\${$sub1}",
+                        '$F$3',
+                        "\$F\${$blockStart}:\$F\${$sub1}",
+                        $count1
+                    );
+                    $ratioChart->setTopLeftPosition("O{$chartTop}");
+                    $ratioChart->setBottomRightPosition("W{$chartBottom}");
+                    $chartSheet->addChart($ratioChart);
+
+                    $catChart = $makeChart(
+                        "ng_ratio_by_group_chart_{$chartNo}",
+                        "NG RATIO BY {$this->reportGroup} - {$g}",
+                        "\$I\${$blockStart}:\$I\${$sub2}",
+                        '$K$3',
+                        "\$K\${$blockStart}:\$K\${$sub2}",
+                        '$L$3',
+                        "\$L\${$blockStart}:\$L\${$sub2}",
+                        $count2
+                    );
+                    $catChart->setTopLeftPosition("Y{$chartTop}");
+                    $catChart->setBottomRightPosition("AG{$chartBottom}");
+                    $chartSheet->addChart($catChart);
+
+                    $nextChartRow = $chartBottom + 2;
+
+                    // one empty row between GROUP ITEM blocks
+                    $row = $sub1 + 2;
                 }
+
+                /* ---------- GRAND TOTAL (all GROUP ITEMs) ---------- */
+
+                if ($chartNo > 0) {
+
+                    $grandNgQty   = array_sum($ngNameTotals);
+                    $grandNgRatio = $totalInQty > 0 ? $grandNgQty / $totalInQty : 0;
+
+                    $chartSheet->setCellValue("A{$row}", 'GRAND TOTAL');
+                    $chartSheet->mergeCells("A{$row}:C{$row}");
+                    $chartSheet->setCellValue("D{$row}", $grandNgQty);
+                    $chartSheet->setCellValue("E{$row}", $grandNgRatio);
+                    $chartSheet->setCellValue("F{$row}", $this->ngStandard);
+
+                    $chartSheet->setCellValue("H{$row}", 'GRAND TOTAL');
+                    $chartSheet->mergeCells("H{$row}:I{$row}");
+                    $chartSheet->setCellValue("J{$row}", $grandNgQty);
+                    $chartSheet->setCellValue("K{$row}", $grandNgRatio);
+                    $chartSheet->setCellValue("L{$row}", $this->ngStandard);
+
+                    $chartSheet->getStyle("D{$row}")->getNumberFormat()->setFormatCode($fmtQty);
+                    $chartSheet->getStyle("E{$row}:F{$row}")->getNumberFormat()->setFormatCode($fmtRatio);
+                    $chartSheet->getStyle("J{$row}")->getNumberFormat()->setFormatCode($fmtQty);
+                    $chartSheet->getStyle("K{$row}:L{$row}")->getNumberFormat()->setFormatCode($fmtRatio);
+
+                    foreach (["A{$row}:F{$row}", "H{$row}:L{$row}"] as $gt) {
+                        $chartSheet->getStyle($gt)->getFont()->setBold(true);
+                        $chartSheet->getStyle($gt)->getBorders()->getAllBorders()
+                            ->setBorderStyle(Border::BORDER_THIN);
+                    }
+                }
+
+                /* ---------- Column widths ---------- */
+
+                foreach (['A', 'B', 'C', 'D', 'E', 'F', 'H', 'I', 'J', 'K', 'L'] as $c) {
+                    $chartSheet->getColumnDimension($c)->setAutoSize(true);
+                }
+                $chartSheet->getColumnDimension('G')->setWidth(3);
+                $chartSheet->getColumnDimension('M')->setWidth(3);
+
+                $chartSheet->freezePane('A4');
 
                 /*
                 |==========================================================================
@@ -907,7 +855,7 @@ class NGDetailPivotReportExcel implements
                     $ngSheet->getStyle("A4:C" . ($ngRow - 1))
                         ->getAlignment()
                         ->setVertical(Alignment::VERTICAL_CENTER);
-                }                   
+                }
 
                 /* ---------- CHART (only when there is data) ---------- */
 

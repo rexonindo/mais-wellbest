@@ -1,104 +1,81 @@
 <x-filament::page>
 
     <style>
-        /* ===== Layout ===== */
+        /* ===== Layout & spacing ===== */
         .cd-wrap { padding: 0 8px 5px; margin-top: -10px; }
-        .cd-dashboard-heading { margin: 0 0 5px; padding-top: 0; }
+        .cd-dashboard-heading { margin: 0 0 5px; }
+        .cd-heading-gap { margin-top: 20px; padding-top: 12px; }   /* same gap before every section */
 
-        /* ===== Main title ===== */
+        /* ===== Page header (hero) ===== */
+        .cd-hero {
+            position: relative; overflow: hidden;
+            border-radius: 14px; padding: 22px 26px; margin-bottom: 16px;
+            background: linear-gradient(120deg, #1e3a8a 0%, #1d4ed8 55%, #0891b2 100%);
+            color: #fff; box-shadow: 0 10px 28px rgba(30, 64, 175, .25);
+        }
+        .dark .cd-hero {
+            background: linear-gradient(120deg, #172554 0%, #1e3a8a 55%, #155e75 100%);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, .35);
+        }
+        .cd-hero::before, .cd-hero::after {
+            content: ""; position: absolute; border-radius: 50%;
+            background: rgba(255, 255, 255, .08); pointer-events: none;
+        }
+        .cd-hero::before { width: 260px; height: 260px; right: -60px; top: -120px; }
+        .cd-hero::after  { width: 160px; height: 160px; right: 140px; bottom: -110px; }
+
+        .cd-hero-inner { position: relative; z-index: 1; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; }
+        .cd-hero-left  { display: flex; align-items: center; gap: 16px; min-width: 0; }
+        .cd-hero-icon  {
+            flex-shrink: 0; width: 54px; height: 54px; display: grid; place-items: center;
+            border-radius: 12px; background: rgba(255, 255, 255, .15); border: 1px solid rgba(255, 255, 255, .25);
+        }
+        .cd-hero-icon svg  { width: 30px; height: 30px; color: #fff; }
+        .cd-hero-eyebrow   { font-size: 11px; font-weight: 600; letter-spacing: 2.5px; text-transform: uppercase; color: #bfdbfe; margin-bottom: 4px; }
+        .cd-hero-title     { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: .6px; line-height: 1.2; text-transform: uppercase; color: #fff; }
+        .cd-hero-title span { color: #fde68a; }
+        .cd-hero-meta      { display: flex; flex-wrap: wrap; gap: 8px; }
+        .cd-chip {
+            display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
+            font-size: 12px; font-weight: 600; padding: 6px 12px; border-radius: 999px;
+            background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .25); color: #fff;
+        }
+        .cd-chip-label { opacity: .75; font-weight: 500; }
+
+        /* ===== Section title ===== */
         .cd-main-title {
-            position: relative;
-            text-align: center;
-            font-size: 24px;
-            font-weight: 800;
-            letter-spacing: 1.2px;
-            text-transform: uppercase;
+            text-align: center; font-size: 24px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase;
             background: linear-gradient(90deg, #1e40af 0%, #2563eb 45%, #0891b2 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            padding: 8px 0 12px;
-            margin: 0 0 14px;
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            padding: 8px 0 12px; margin: 0 0 14px;
             filter: drop-shadow(0 2px 2px rgba(37, 99, 235, .15));
         }
         .cd-main-title::after {
-            content: "";
-            display: block;
-            width: 150px;
-            height: 4px;
-            margin: 9px auto 0;
-            border-radius: 10px;
-            background: linear-gradient(90deg, #2563eb, #06b6d4);
-            box-shadow: 0 2px 8px rgba(37, 99, 235, .25);
+            content: ""; display: block; width: 150px; height: 4px; margin: 9px auto 0; border-radius: 10px;
+            background: linear-gradient(90deg, #2563eb, #06b6d4); box-shadow: 0 2px 8px rgba(37, 99, 235, .25);
         }
-        .cd-main-subtitle {
-            text-align: center;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 2px;
-            color: #64748b;
-            margin: -8px 0 12px;
-        }
-        .dark .cd-main-subtitle { color: #94a3b8; }
 
-        /* ===== Section (shared by all themes) ===== */
+        /* ===== Coloured sections (Single / Double / Other / WO) ===== */
         .cd-section {
-            background: var(--section-bg, #f9fafb);
-            border: 1px solid var(--card-border, #d1d5db);
-            border-left: 4px solid var(--section-color, #2563eb);
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 10px;
+            background: var(--section-bg); border: 1px solid var(--card-border);
+            border-left: 4px solid var(--section-color); border-radius: 10px;
+            padding: 10px 12px; margin-bottom: 10px;
         }
-        .cd-section-header {
-            margin-bottom: 5px;
-            padding-bottom: 4px;
-            border-bottom: 1px solid #e5e7eb;
-        }
-        .cd-section-title {
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: .04em;
-            color: var(--section-color);
-        }
+        .cd-section-header  { margin-bottom: 5px; padding-bottom: 4px; border-bottom: 1px solid #e5e7eb; }
+        .cd-section-title   { font-size: 14px; font-weight: 700; letter-spacing: .04em; color: var(--section-color); }
         .cd-section-caption { font-size: 11px; color: #6b7280; margin-top: 2px; }
-
         .cd-section .cd-card {
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 8px;
+            background: var(--card-bg); border-color: var(--card-border); border-radius: 8px;
             transition: transform .2s ease, box-shadow .2s ease;
         }
-        .cd-section .cd-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 3px 8px rgba(0, 0, 0, .08);
-        }
+        .cd-section .cd-card:hover { transform: translateY(-2px); box-shadow: 0 3px 8px rgba(0, 0, 0, .08); }
         .cd-section .cd-value { color: var(--value-color); }
         .dark .cd-section .cd-label { color: #e5e7eb; }
 
-        /* ===== Section themes (variables only) ===== */
-        .cd-section-single {            /* BLUE */
-            --section-color: #2563eb; --section-bg: #eff6ff;
-            --card-bg: #f8fbff;       --card-border: #bfdbfe;
-            --value-color: #1d4ed8;
-        }
-        .cd-section-double {            /* GREEN */
-            --section-color: #059669; --section-bg: #ecfdf5;
-            --card-bg: #f6fef9;       --card-border: #a7f3d0;
-            --value-color: #047857;
-        }
-        .cd-section-other {             /* VIOLET */
-            --section-color: #7c3aed; --section-bg: #f5f3ff;
-            --card-bg: #faf9ff;       --card-border: #ddd6fe;
-            --value-color: #6d28d9;
-        }
-        .cd-section-wo {                /* AMBER */
-            --section-color: #d97706; --section-bg: #fffbeb;
-            --card-bg: #fffdf5;       --card-border: #fde68a;
-            --value-color: #b45309;
-        }
-
-        /* Dark mode */
+        .cd-section-single { --section-color: #2563eb; --section-bg: #eff6ff; --card-bg: #f8fbff; --card-border: #bfdbfe; --value-color: #1d4ed8; }
+        .cd-section-double { --section-color: #059669; --section-bg: #ecfdf5; --card-bg: #f6fef9; --card-border: #a7f3d0; --value-color: #047857; }
+        .cd-section-other  { --section-color: #7c3aed; --section-bg: #f5f3ff; --card-bg: #faf9ff; --card-border: #ddd6fe; --value-color: #6d28d9; }
+        .cd-section-wo     { --section-color: #d97706; --section-bg: #fffbeb; --card-bg: #fffdf5; --card-border: #fde68a; --value-color: #b45309; }
         .dark .cd-section-single { --section-bg: #172554; --card-bg: #1e293b; --card-border: #1e40af; }
         .dark .cd-section-double { --section-bg: #022c22; --card-bg: #12352c; --card-border: #047857; }
         .dark .cd-section-other  { --section-bg: #2e1065; --card-bg: #3b1f6e; --card-border: #6d28d9; }
@@ -106,36 +83,29 @@
 
         /* ===== Grid ===== */
         .cd-grid { display: grid; gap: 1rem; }
-        .cd-g2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
-        .cd-g5 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-        .cd-grid.cd-g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+        .cd-g2   { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); margin-bottom: 1rem; }
+        .cd-g5   { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
 
         /* ===== Cards ===== */
-        .cd-card {
-            background: #fff;
-            border: 1px solid #e5e7eb;
-            border-radius: .75rem;
-            padding: 1rem 1.25rem;
-            min-height: 65px;
-        }
+        .cd-card { background: #fff; border: 1px solid #e5e7eb; border-radius: .75rem; padding: 1rem 1.25rem; min-height: 65px; }
         .dark .cd-card { background: #18181b; border-color: #27272a; }
         .cd-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; margin-bottom: 4px; }
         .cd-value { font-size: 1.75rem; font-weight: 700; margin-top: .25rem; }
-        .cd-sub { font-size: .75rem; color: #6b7280; margin-top: .15rem; }
+        .cd-sub   { font-size: .75rem; color: #6b7280; margin-top: .15rem; }
         .cd-title { font-weight: 600; margin-bottom: .75rem; }
         .cd-chart { position: relative; height: 300px; }
-        .cd-bad { color: #dc2626; }
-        .cd-ok { color: #16a34a; }
+        .cd-bad   { color: #dc2626; }
+        .cd-ok    { color: #16a34a; }
 
         /* ===== Filters ===== */
         .cd-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
         .cd-filters label { display: block; font-size: .75rem; color: #6b7280; margin-bottom: .2rem; }
-        .cd-filters input, .cd-filters select {
-            border: 1px solid #d1d5db; border-radius: .5rem;
-            padding: .35rem .6rem; background: transparent; font-size: .875rem;
+        .cd-filters input, .cd-filters select, .cd-btn {
+            border: 1px solid #d1d5db; border-radius: .5rem; background: transparent;
         }
+        .cd-filters input, .cd-filters select { padding: .35rem .6rem; font-size: .875rem; }
         .cd-btn-row { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .75rem; }
-        .cd-btn { border: 1px solid #d1d5db; border-radius: .5rem; padding: .35rem .8rem; font-size: .8rem; cursor: pointer; background: transparent; }
+        .cd-btn { padding: .35rem .8rem; font-size: .8rem; cursor: pointer; }
         .cd-btn:hover { background: rgba(59, 130, 246, .1); }
 
         /* ===== Tables ===== */
@@ -146,39 +116,169 @@
         .cd-table .num { text-align: right; font-variant-numeric: tabular-nums; }
         .cd-row-alert { background: rgba(220, 38, 38, .08); }
 
+        /* ===== Division chart + part number legend side by side ===== */
+        .cd-chart-row { display: flex; gap: 8px; height: 380px; }
+        .cd-chart-row .cd-chart { flex: 1 1 0; min-width: 0; height: 100%; }
+        .cd-legend {
+            flex: 0 0 clamp(200px, 24vw, 360px); overflow-y: auto;
+            column-width: 160px; column-gap: 10px;
+            font-size: .75rem; line-height: 1.25;
+            border-left: 1px solid #e5e7eb; padding-left: 8px;
+        }
+        .dark .cd-legend { border-left-color: #27272a; }
+        .cd-legend-item {
+            display: flex; align-items: center; gap: 5px; padding: 1px 2px;
+            break-inside: avoid; cursor: pointer; border-radius: 3px;
+        }
+        .cd-legend-item:hover { background: rgba(59, 130, 246, .08); }
+        .cd-legend-item.off { opacity: .35; text-decoration: line-through; }
+        .cd-legend-box { flex: 0 0 10px; height: 10px; border-radius: 2px; }
+        .cd-legend-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cd-legend-qty { color: #6b7280; font-variant-numeric: tabular-nums; }
+
         /* ===== Small screens ===== */
         @media (max-width: 768px) {
+            .cd-hero { padding: 18px; }
+            .cd-hero-title { font-size: 19px; }
+            .cd-hero-icon { width: 44px; height: 44px; }
             .cd-main-title { font-size: 18px; letter-spacing: .5px; }
             .cd-main-title::after { width: 100px; }
-            .cd-grid.cd-g5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .cd-g5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+            .cd-g2 { grid-template-columns: 1fr; }
+            .cd-chart-row { flex-direction: column; height: auto; }
+            .cd-chart-row .cd-chart { flex: none; height: 300px; }
+            .cd-legend { flex: none; max-height: 200px; border-left: 0; padding-left: 0; }            
         }
     </style>
 
     @once
         <link rel="stylesheet" href="{{ asset('css/flatpickr.min.css') }}">
         <script src="{{ asset('js/flatpickr.min.js') }}"></script>
-        <script src="{{ asset('js/chart.umd.min.js') }}"></script>        
+        <script src="{{ asset('js/chart.umd.min.js') }}"></script>
     @endonce
 
     <script>
         document.addEventListener('DOMContentLoaded', function () {
             setTimeout(() => {
-                if (window.Alpine) {
+                if (window.Alpine && Alpine.store('sidebar')) {
                     Alpine.store('sidebar').isOpen = false;
                 }
             }, 200);
         });
+
         window.cdCharts = function (initial) {
-            let charts = {}; // kept outside Alpine reactivity on purpose
+            const charts = {}; // kept outside Alpine reactivity on purpose
+            const NG_GROUPS = ['', 'DS', 'DSH', 'SSC', 'SSR', 'OTH'];
+            const catPalette = ['#3b82f6', '#f97316', '#10b981', '#8b5cf6', '#eab308', '#06b6d4', '#ef4444', '#64748b'];
 
             const make = (id, config) => {
                 const el = document.getElementById(id);
-                if (!el) return;
-                if (charts[id]) charts[id].destroy();
-                charts[id] = new Chart(el, config);
+                if (!el) return null;
+                Chart.getChart(el)?.destroy();   // never reuse a busy canvas
+                return (charts[id] = new Chart(el, config));                
+            };
+
+            // Distinct colour for every part number (golden-angle hue steps, no repeats)
+            const partColor = (i) => `hsl(${Math.round((i * 137.508) % 360)}, 65%, ${i % 2 ? 45 : 58}%)`;
+
+            // Scrollable HTML legend: colour, part number, total qty; click to hide/show
+            const buildLegend = (chart, boxId) => {
+                const box = document.getElementById(boxId);
+                if (!box || !chart) return;
+                box.innerHTML = '';
+
+                chart.data.datasets.forEach((ds, i) => {
+                    const total = ds.data.reduce((a, b) => a + (Number(b) || 0), 0);
+                    const item  = document.createElement('div');
+                    item.className = 'cd-legend-item';
+                    item.title = `${ds.label}: ${total.toLocaleString()} pcs`;
+                    item.innerHTML =
+                        `<span class="cd-legend-box" style="background:${ds.backgroundColor}"></span>` +
+                        `<span class="cd-legend-name"></span>` +
+                        `<span class="cd-legend-qty">${total.toLocaleString()}</span>`;
+                    item.querySelector('.cd-legend-name').textContent = ds.label;   // safe text
+
+                    item.onclick = () => {
+                        const visible = chart.isDatasetVisible(i);
+                        chart.setDatasetVisibility(i, !visible);
+                        item.classList.toggle('off', visible);
+                        chart.update();
+                    };
+                    box.appendChild(item);
+                });
+            };
+
+            const pct = { callback: v => v + '%' };
+
+            // Bar per defect name (coloured by category) + standard line
+            const detailChart = (id, src, colorOf, label, qtyLabel) => {
+                if (!src) return;
+                make(id, {
+                    type: 'bar',
+                    data: {
+                        labels: src.labels,
+                        datasets: [
+                            { type: 'bar', label: `${label} ratio (%)`, data: src.ratio,
+                              backgroundColor: src.cats.map(c => colorOf(c)), order: 2 },
+                            { type: 'line', label: 'Standard', data: src.std,
+                              borderColor: '#dc2626', backgroundColor: '#dc2626',
+                              pointStyle: 'rect', pointRadius: 3, tension: 0, order: 1 },
+                        ],
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: { callbacks: {
+                                title: (items) => `${src.cats[items[0].dataIndex]} - ${items[0].label}`,
+                                label: (c) => `${c.dataset.label}: ${Number(c.parsed.y).toFixed(2)}%`,
+                                afterLabel: (c) => c.datasetIndex === 0
+                                    ? `${qtyLabel}: ${Number(src.qty[c.dataIndex]).toLocaleString()}` : '',
+                            } },
+                        },
+                        scales: {
+                            x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 30 } },
+                            y: { beginAtZero: true, title: { display: true, text: `${label} ratio %` }, ticks: pct },
+                        },
+                    },
+                });
+            };
+
+            // Bar per category + standard line
+            const sumChart = (id, src, label, qtyLabel) => {
+                if (!src) return;
+                make(id, {
+                    type: 'bar',
+                    data: {
+                        labels: src.labels,
+                        datasets: [
+                            { type: 'bar', label: `${label} ratio (%)`, data: src.ratio, backgroundColor: '#3b82f6', order: 2 },
+                            { type: 'line', label: 'Standard', data: src.std,
+                              borderColor: '#dc2626', backgroundColor: '#dc2626',
+                              pointStyle: 'rect', pointRadius: 3, tension: 0, order: 1 },
+                        ],
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false,
+                        interaction: { mode: 'index', intersect: false },
+                        plugins: {
+                            legend: { position: 'bottom' },
+                            tooltip: { callbacks: {
+                                label: (c) => `${c.dataset.label}: ${Number(c.parsed.y).toFixed(2)}%`,
+                                afterLabel: (c) => c.datasetIndex === 0
+                                    ? `${qtyLabel}: ${Number(src.qty[c.dataIndex]).toLocaleString()}` : '',
+                            } },
+                        },
+                        scales: {
+                            y: { beginAtZero: true, title: { display: true, text: `${label} ratio %` }, ticks: pct },
+                        },
+                    },
+                });
             };
 
             const render = (d) => {
+                // ---- Daily ----                
                 make('cdDaily', {
                     type: 'bar',
                     data: {
@@ -194,209 +294,79 @@
                         interaction: { mode: 'index', intersect: false },
                         scales: {
                             y:  { beginAtZero: true, title: { display: true, text: 'pcs' } },
-                            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'NG / RWK %' } },                        
+                            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'NG / RWK %' } },
                         },
                     },
                 });
 
-                make('cdProcessOutput', {
-                    type: 'bar',
-                    data: {
-                        labels: d.processOutput.labels,
-                        datasets: [
-                            { type: 'bar',  label: 'Out Qty (pcs)', data: d.processOutput.out, backgroundColor: '#60a5fa', yAxisID: 'y',  order: 3 },
-                            { type: 'line', label: 'NG ratio (%)',  data: d.processOutput.ng_rate,  borderColor: '#dc2626', backgroundColor: '#dc2626', yAxisID: 'y1', tension: .3, order: 1 },
-                            { type: 'line', label: 'RWK ratio (%)', data: d.processOutput.rwk_rate, borderColor: '#f59e0b', backgroundColor: '#f59e0b', yAxisID: 'y1', tension: .3, order: 1 },
-                        ],
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        scales: {
-                            y:  { beginAtZero: true, position: 'left', title: { display: true, text: 'pcs' } },
-                            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Ratio %' } },
+                // ---- Output by division (stacked by part number) ----
+                if (d.division) {
+                    const divChart = make('cdDivision', {
+                        type: 'bar',
+                        data: {
+                            labels: d.division.labels,
+                            datasets: d.division.datasets.map((ds, i) => ({
+                                ...ds, stack: 'out', backgroundColor: partColor(i),
+                            })),
                         },
-                    },
-                });
+                        options: {
+                            responsive: true, maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: { display: false },          // replaced by the HTML legend
+                                tooltip: {
+                                    filter: (i) => i.parsed.y > 0,
+                                    itemSort: (a, b) => b.parsed.y - a.parsed.y,
+                                    callbacks: {
+                                        label: (c) => `${c.dataset.label}: ${Number(c.parsed.y).toLocaleString()} pcs`,
+                                        footer: (items) => items.length
+                                            ? `Division total: ${Number(d.division.totals[items[0].dataIndex]).toLocaleString()} pcs` : '',
+                                    },
+                                },
+                            },
+                            scales: {
+                                x: { stacked: true },
+                                y: { stacked: true, beginAtZero: true, title: { display: true, text: 'pcs' } },
+                            },
+                        },
+                    });
+                    buildLegend(divChart, 'cdDivisionLegend');
+                }
 
+                // ---- Output by all process ----
+                if (d.processOutput) {
+                    make('cdProcessOutput', {
+                        type: 'bar',
+                        data: {
+                            labels: d.processOutput.labels,
+                            datasets: [
+                                { type: 'bar',  label: 'Out Qty (pcs)', data: d.processOutput.out,      backgroundColor: '#60a5fa', yAxisID: 'y', order: 3 },
+                                { type: 'line', label: 'NG ratio (%)',  data: d.processOutput.ng_rate,  borderColor: '#dc2626', backgroundColor: '#dc2626', yAxisID: 'y1', tension: .3, order: 1 },
+                                { type: 'line', label: 'RWK ratio (%)', data: d.processOutput.rwk_rate, borderColor: '#f59e0b', backgroundColor: '#f59e0b', yAxisID: 'y1', tension: .3, order: 1 },
+                            ],
+                        },
+                        options: {
+                            responsive: true, maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: { legend: { position: 'right' } },
+                            scales: {
+                                y:  { beginAtZero: true, title: { display: true, text: 'pcs' } },
+                                y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Ratio %' } },
+                            },
+                        },
+                    });
+                } else {
+                    console.warn('charts.processOutput is missing: add it in the page class');
+                }
+
+                // ---- Output by part number ----
                 make('cdItems', {
                     type: 'bar',
                     data: { labels: d.items.labels, datasets: [{ label: 'Output (pcs)', data: d.items.output, backgroundColor: '#10b981' }] },
                     options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } },
                 });
 
-                const catPalette = ['#3b82f6', '#f97316', '#10b981', '#8b5cf6', '#eab308', '#06b6d4', '#ef4444', '#64748b'];
-                const catColor = {};
-                (d.ngCategory.cats || []).forEach(c => {
-                    if (!(c in catColor)) catColor[c] = catPalette[Object.keys(catColor).length % catPalette.length];
-                });
-
-                // ---- NG Ratio By Category ----
-                make('cdNgCategory', {
-                    type: 'bar',
-                    data: {
-                        labels: d.ngCategory.labels,
-                        datasets: [
-                            { type: 'bar',  label: 'NG ratio (%)', data: d.ngCategory.ratio,
-                              backgroundColor: d.ngCategory.cats.map(c => catColor[c]), order: 2 },
-                            { type: 'line', label: 'Standard (0.90%)', data: d.ngCategory.std,
-                              borderColor: '#dc2626', backgroundColor: '#dc2626',
-                              pointStyle: 'rect', pointRadius: 3, tension: 0, order: 1 },
-                        ],
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        plugins: {
-                            legend: { position: 'bottom' },
-                            tooltip: { callbacks: {
-                                title: (items) => `${d.ngCategory.cats[items[0].dataIndex]} - ${items[0].label}`,
-                                label: (c) => `${c.dataset.label}: ${Number(c.parsed.y).toFixed(2)}%`,
-                                afterLabel: (c) => c.datasetIndex === 0
-                                    ? `NG Qty: ${Number(d.ngCategory.qty[c.dataIndex]).toLocaleString()}` : '',
-                            } },
-                        },
-                        scales: {
-                            x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 30 } },
-                            y: { beginAtZero: true, title: { display: true, text: 'NG ratio %' },
-                                 ticks: { callback: v => v + '%' } },
-                        },
-                    },
-                });
-
-                // ---- NG Ratio By Category Sum ----
-                make('cdNgCategorySum', {
-                    type: 'bar',
-                    data: {
-                        labels: d.ngCategorySum.labels,
-                        datasets: [
-                            { type: 'bar',  label: 'NG ratio (%)', data: d.ngCategorySum.ratio, backgroundColor: '#3b82f6', order: 2 },
-                            { type: 'line', label: 'Standard (0.90%)', data: d.ngCategorySum.std,
-                              borderColor: '#dc2626', backgroundColor: '#dc2626',
-                              pointStyle: 'rect', pointRadius: 3, tension: 0, order: 1 },
-                        ],
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        plugins: {
-                            legend: { position: 'bottom' },
-                            tooltip: { callbacks: {
-                                label: (c) => `${c.dataset.label}: ${Number(c.parsed.y).toFixed(2)}%`,
-                                afterLabel: (c) => c.datasetIndex === 0
-                                    ? `NG Qty: ${Number(d.ngCategorySum.qty[c.dataIndex]).toLocaleString()}` : '',
-                            } },
-                        },
-                        scales: {
-                            y: { beginAtZero: true, title: { display: true, text: 'NG ratio %' },
-                                 ticks: { callback: v => v + '%' } },
-                        },
-                    },
-                });                
-
-                // ---- RWK Ratio By Category ----
-                make('cdRwkCategory', {
-                    type: 'bar',
-                    data: {
-                        labels: d.rwkCategory.labels,
-                        datasets: [
-                            { type: 'bar',  label: 'RWK ratio (%)', data: d.rwkCategory.ratio,
-                              backgroundColor: d.rwkCategory.cats.map(c => catColor[c]), order: 2 },
-                            { type: 'line', label: 'Standard (0.90%)', data: d.rwkCategory.std,
-                              borderColor: '#dc2626', backgroundColor: '#dc2626',
-                              pointStyle: 'rect', pointRadius: 3, tension: 0, order: 1 },
-                        ],
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        plugins: {
-                            legend: { position: 'bottom' },
-                            tooltip: { callbacks: {
-                                title: (items) => `${d.rwkCategory.cats[items[0].dataIndex]} - ${items[0].label}`,
-                                label: (c) => `${c.dataset.label}: ${Number(c.parsed.y).toFixed(2)}%`,
-                                afterLabel: (c) => c.datasetIndex === 0
-                                    ? `RWK Qty: ${Number(d.rwkCategory.qty[c.dataIndex]).toLocaleString()}` : '',
-                            } },
-                        },
-                        scales: {
-                            x: { ticks: { autoSkip: false, maxRotation: 60, minRotation: 30 } },
-                            y: { beginAtZero: true, title: { display: true, text: 'RWK ratio %' },
-                                 ticks: { callback: v => v + '%' } },
-                        },
-                    },
-                });
-
-                // ---- RWK Ratio By Category Sum ----
-                make('cdRwkCategorySum', {
-                    type: 'bar',
-                    data: {
-                        labels: d.rwkCategorySum.labels,
-                        datasets: [
-                            { type: 'bar',  label: 'RWK ratio (%)', data: d.rwkCategorySum.ratio, backgroundColor: '#3b82f6', order: 2 },
-                            { type: 'line', label: 'Standard (0.90%)', data: d.rwkCategorySum.std,
-                              borderColor: '#dc2626', backgroundColor: '#dc2626',
-                              pointStyle: 'rect', pointRadius: 3, tension: 0, order: 1 },
-                        ],
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        plugins: {
-                            legend: { position: 'bottom' },
-                            tooltip: { callbacks: {
-                                label: (c) => `${c.dataset.label}: ${Number(c.parsed.y).toFixed(2)}%`,
-                                afterLabel: (c) => c.datasetIndex === 0
-                                    ? `RWK Qty: ${Number(d.rwkCategorySum.qty[c.dataIndex]).toLocaleString()}` : '',
-                            } },
-                        },
-                        scales: {
-                            y: { beginAtZero: true, title: { display: true, text: 'RWK ratio %' },
-                                 ticks: { callback: v => v + '%' } },
-                        },
-                    },
-                });
-                
-                /*
-                make('cdPcbGroup', {
-                    type: 'bar',
-                    data: {
-                        labels: d.pcbGroup.labels,
-                        datasets: [
-                            { type: 'bar',  label: 'NG (pcs)',     data: d.pcbGroup.ng,       backgroundColor: '#f87171', yAxisID: 'y',  order: 2 },
-                            { type: 'line', label: 'NG ratio (%)',  data: d.pcbGroup.rate,     borderColor: '#7f1d1d', backgroundColor: '#7f1d1d', yAxisID: 'y1', tension: .3, order: 1 },
-                            { type: 'line', label: 'RWK ratio (%)', data: d.pcbGroup.rwk_rate, borderColor: '#f59e0b', backgroundColor: '#f59e0b', yAxisID: 'y1', tension: .3, order: 1 },
-                        ],
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        scales: {
-                            y:  { beginAtZero: true, position: 'left', title: { display: true, text: 'pcs' } },
-                            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'NG / RWK %' } },
-                        },
-                    },
-                });                
-*/
-                make('cdProcess', {
-                    type: 'bar',
-                    data: {
-                        labels: d.process.labels,
-                        datasets: [
-                            { type: 'bar',  label: 'NG (pcs)',      data: d.process.ng,       backgroundColor: '#f87171', yAxisID: 'y',  order: 2 },
-                            { type: 'line', label: 'NG rate (%)',   data: d.process.rate,     borderColor: '#7f1d1d', backgroundColor: '#7f1d1d', yAxisID: 'y1', order: 1 },
-                            { type: 'line', label: 'RWK rate (%)',  data: d.process.rwk_rate, borderColor: '#f59e0b', backgroundColor: '#f59e0b', yAxisID: 'y1', order: 1 },
-                        ],
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        scales: {
-                            y:  { beginAtZero: true },
-                            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'NG / RWK %' } },
-                        },
-                    },
-                });
-
+                // ---- NG share by part number ----
                 make('cdNgItems', {
                     type: 'doughnut',
                     data: {
@@ -406,13 +376,33 @@
                     options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom' } } },
                 });
 
+                // ---- Category colours: same category = same colour in every chart ----
+                const catColor = {};
+                const colorOf = (c) => {
+                    if (!(c in catColor)) catColor[c] = catPalette[Object.keys(catColor).length % catPalette.length];
+                    return catColor[c];
+                };
+
+                // ---- NG ratio by category (ALL, DS, DSH, SSC, SSR, OTH) ----
+                NG_GROUPS.forEach(s => {
+                    detailChart('cdNgCategory' + s,    d['ngCategory' + s],    colorOf, 'NG', 'NG Qty');
+                    sumChart   ('cdNgCategorySum' + s, d['ngCategorySum' + s], 'NG', 'NG Qty');
+                });
+
+                // ---- RWK ratio by category (ALL, DS, DSH, SSC, SSR, OTH) ----
+                NG_GROUPS.forEach(s => {
+                    detailChart('cdRwkCategory' + s,    d['rwkCategory' + s],    colorOf, 'RWK', 'RWK Qty');
+                    sumChart   ('cdRwkCategorySum' + s, d['rwkCategorySum' + s], 'RWK', 'RWK Qty');
+                });
+
+                // ---- Customer ----
                 make('cdCustomer', {
                     type: 'bar',
                     data: {
                         labels: d.customer.labels,
                         datasets: [
-                            { type: 'bar', label: 'Output (pcs)', data: d.customer.output, backgroundColor: '#6366f1', yAxisID: 'y' },
-                            { type: 'line', label: 'NG rate (%)', data: d.customer.rate, borderColor: '#dc2626', backgroundColor: '#dc2626', yAxisID: 'y1' },
+                            { type: 'bar',  label: 'Output (pcs)', data: d.customer.output, backgroundColor: '#6366f1', yAxisID: 'y' },
+                            { type: 'line', label: 'NG rate (%)',  data: d.customer.rate, borderColor: '#dc2626', backgroundColor: '#dc2626', yAxisID: 'y1' },
                         ],
                     },
                     options: {
@@ -423,20 +413,17 @@
                         },
                     },
                 });
-
             };
 
             return {
                 init() {
-                    const start = () => {
-                        if (window.Chart) { render(initial); }
-                        else { setTimeout(start, 100); }
-                    };
+                    const start = () => (window.Chart ? render(initial) : setTimeout(start, 100));
                     start();
                 },
-                update(d) { render(d); },
+                update(d) { if (window.Chart) render(d); },
             };
         };
+
         window.cdDatePicker = function (initial) {
             return {
                 value: initial,
@@ -458,206 +445,156 @@
                     start();
                 },
             };
-        };        
+        };
     </script>
 
-    {{-- ===== Production Output and Work Order ===== --}}
-    <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-        <div class="cd-dashboard-heading">
-            <h2 class="cd-main-title">
-                PRODUCTION OUTPUT AND WORK ORDER
-            </h2>
-            <div class="cd-main-subtitle">
-                CURRENT MONTH PRODUCTION MONITORING
-            </div>
-        </div>
+    {{-- ===== ONE Alpine component for all charts ===== --}}
+    <div x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
 
+        {{-- ===== PRODUCTION OUTPUT, NG and REWORK ANALYSIS ===== --}}
+        <div class="cd-wrap">
+            <div class="cd-hero">
+                <div class="cd-hero-inner">
+                    <div class="cd-hero-left">
+                        <div class="cd-hero-icon">
+                            <x-heroicon-o-presentation-chart-line />
+                        </div>
+                        <div>
+                            <div class="cd-hero-eyebrow">Manufacturing Analytics</div>
+                            <h1 class="cd-hero-title">
+                                Production Output, <span>NG</span> and <span>Rework</span> Analysis Dashboard
+                            </h1>
+                        </div>
+                    </div>
 
-        {{-- Stats Grid SINGLE --}}
-        <div class="cd-section cd-section-single">    
-            <div class="cd-section-header">
-                <div class="cd-section-title">
-                    SINGLE SIDE PRODUCTION
-                </div>
-                <div class="cd-section-caption">
-                    Production performance and work order summary for Single Side PCB
-                </div>
-            </div>
-            <div class="cd-grid cd-g5">
-                <div class="cd-card">
-                    <div class="cd-label">Running Part No</div>
-                    <div class="cd-value">{{ number_format($ttlProductSINGLE ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Running Machine</div>
-                    <div class="cd-value">{{ number_format($ttlMachineSINGLE ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Input Qty</div>
-                    <div class="cd-value">{{ number_format($ttlInQtySINGLE ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Delivery Qty</div>
-                    <div class="cd-value">{{ number_format($ttlOutQtySINGLE ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">WIP Qty</div>
-                    <div class="cd-value">{{ number_format($ttlWIPQtySINGLE ?? 0, 0, '.', ',') }}</div>
+                    <div class="cd-hero-meta">
+                        <span class="cd-chip">
+                            <span class="cd-chip-label">Period</span>
+                            {{ \Carbon\Carbon::parse($dateFrom)->format('d M Y') }} – {{ \Carbon\Carbon::parse($dateTo)->format('d M Y') }}
+                        </span>
+                        <span class="cd-chip">
+                            <span class="cd-chip-label">Part</span>
+                            {{ $itemFilter ?: 'All' }}
+                        </span>
+                        <span class="cd-chip">
+                            <span class="cd-chip-label">Customer</span>
+                            {{ $customerFilter ?: 'All' }}
+                        </span>
+                    </div>
                 </div>
             </div>
-        </div>
 
-        {{-- Stats Grid DOUBLE --}}
-        <div class="cd-section cd-section-double">
-            <div class="cd-section-header">
-                <div class="cd-section-title">
-                    DOUBLE SIDE PRODUCTION
-                </div>
-                <div class="cd-section-caption">
-                    Production performance and work order summary for Double Side PCB
+            {{-- Filters --}}
+            <div class="cd-card">
+                <div class="cd-filters">
+                    <div wire:ignore x-data="cdDatePicker(@entangle('dateFrom').live)" x-init="init()">
+                        <label>From</label>
+                        <input type="text" x-ref="input">
+                    </div>
+                    <div wire:ignore x-data="cdDatePicker(@entangle('dateTo').live)" x-init="init()">
+                        <label>To</label>
+                        <input type="text" x-ref="input">
+                    </div>
+                    <div>
+                        <label>Part Number</label>
+                        <select wire:model.live="itemFilter">
+                            <option value="">All Part Number</option>
+                            @foreach ($itemOptions as $opt)
+                                <option value="{{ $opt['code'] }}">{{ $opt['name'] }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div>
+                        <label>Customer</label>
+                        <select wire:model.live="customerFilter">
+                            <option value="">All customers</option>
+                            @foreach ($customerOptions as $c)
+                                <option value="{{ $c }}">{{ $c }}</option>
+                            @endforeach
+                        </select>
+                    </div>
+                    <div class="cd-btn-row">
+                        <button type="button" class="cd-btn" wire:click="setRange(1)">Today</button>
+                        <button type="button" class="cd-btn" wire:click="setRange(7)">7 days</button>
+                        <button type="button" class="cd-btn" wire:click="setRange(30)">30 days</button>
+                        <button type="button" class="cd-btn" wire:click="setRange(90)">90 days</button>
+                    </div>
                 </div>
             </div>
-            <div class="cd-grid cd-g5">
-                <div class="cd-card">
-                    <div class="cd-label">Running Part No</div>
-                    <div class="cd-value">{{ number_format($ttlProductDOUBLE ?? 0, 0, '.', ',') }}</div>
+
+            {{-- ===== Production Output and Work Order ===== --}}
+            <div>
+                <div class="cd-dashboard-heading cd-heading-gap">
+                    <h2 class="cd-main-title">PRODUCTION OUTPUT AND WORK ORDER</h2>
                 </div>
-                <div class="cd-card">
-                    <div class="cd-label">Running Machine</div>
-                    <div class="cd-value">{{ number_format($ttlMachineDOUBLE ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Input Qty</div>
-                    <div class="cd-value">{{ number_format($ttlInQtyDOUBLE ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Delivery Qty</div>
-                    <div class="cd-value">{{ number_format($ttlOutQtyDOUBLE ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">WIP Qty</div>
-                    <div class="cd-value">{{ number_format($ttlWIPQtyDOUBLE ?? 0, 0, '.', ',') }}</div>
+
+                @foreach ([
+                    ['SINGLE', 'single', 'SINGLE SIDE PRODUCTION', 'Single Side PCB'],
+                    ['DOUBLE', 'double', 'DOUBLE SIDE PRODUCTION', 'Double Side PCB'],
+                    ['OTHER',  'other',  'OTHER TYPE PRODUCTION',  'Other Type PCB'],
+                ] as [$key, $theme, $title, $caption])
+                    <div class="cd-section cd-section-{{ $theme }}">
+                        <div class="cd-section-header">
+                            <div class="cd-section-title">{{ $title }}</div>
+                            <div class="cd-section-caption">Production performance and work order summary for {{ $caption }}</div>
+                        </div>
+                        <div class="cd-grid cd-g5">
+                            <div class="cd-card">
+                                <div class="cd-label">Running Part No</div>
+                                <div class="cd-value">{{ number_format($this->{'ttlProduct' . $key} ?? 0) }}</div>
+                            </div>
+                            <div class="cd-card">
+                                <div class="cd-label">Running Machine</div>
+                                <div class="cd-value">{{ number_format($this->{'ttlMachine' . $key} ?? 0) }}</div>
+                            </div>
+                            <div class="cd-card">
+                                <div class="cd-label">Input Qty</div>
+                                <div class="cd-value">{{ number_format($this->{'ttlInQty' . $key} ?? 0) }}</div>
+                            </div>
+                            <div class="cd-card">
+                                <div class="cd-label">Delivery Qty</div>
+                                <div class="cd-value">{{ number_format($this->{'ttlOutQty' . $key} ?? 0) }}</div>
+                            </div>
+                            <div class="cd-card">
+                                <div class="cd-label">WIP Qty</div>
+                                <div class="cd-value">{{ number_format($this->{'ttlWIPQty' . $key} ?? 0) }}</div>
+                            </div>
+                        </div>
+                    </div>
+                @endforeach
+
+                <div class="cd-section cd-section-wo">
+                    <div class="cd-section-header">
+                        <div class="cd-section-title">WORK ORDER PROGRESS</div>
+                        <div class="cd-section-caption">Work Order real-time tracking performance</div>
+                    </div>
+                    <div class="cd-grid cd-g5">
+                        <div class="cd-card">
+                            <div class="cd-label">Plan WO Qty</div>
+                            <div class="cd-value">{{ number_format($ttlPlanQtyWO ?? 0) }}</div>
+                        </div>
+                        <div class="cd-card">
+                            <div class="cd-label">Input Qty</div>
+                            <div class="cd-value">{{ number_format($ttlInQtyWO ?? 0) }}</div>
+                        </div>
+                        <div class="cd-card">
+                            <div class="cd-label">Delivery Qty</div>
+                            <div class="cd-value">{{ number_format($ttlOutQtyWO ?? 0) }}</div>
+                        </div>
+                        <div class="cd-card">
+                            <div class="cd-label">Outstanding WO Qty</div>
+                            <div class="cd-value">{{ number_format($ttlOSQtyWO ?? 0) }}</div>
+                        </div>
+                        <div class="cd-card">
+                            <div class="cd-label">Not yet Input Qty</div>
+                            <div class="cd-value">{{ number_format($ttlNotInQtyWO ?? 0) }}</div>
+                        </div>
+                    </div>
                 </div>
             </div>
-        </div>        
 
-        {{-- Stats Grid OTHER --}}
-        <div class="cd-section cd-section-other">
-            <div class="cd-section-header">
-                <div class="cd-section-title">
-                    OTHER TYPE PRODUCTION
-                </div>
-                <div class="cd-section-caption">
-                    Production performance and work order summary for Other Type PCB
-                </div>
-            </div>
-            <div class="cd-grid cd-g5">
-                <div class="cd-card">
-                    <div class="cd-label">Running Part No</div>
-                    <div class="cd-value">{{ number_format($ttlProductOTHER ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Running Machine</div>
-                    <div class="cd-value">{{ number_format($ttlMachineOTHER ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Input Qty</div>
-                    <div class="cd-value">{{ number_format($ttlInQtyOTHER ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Delivery Qty</div>
-                    <div class="cd-value">{{ number_format($ttlOutQtyOTHER ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">WIP Qty</div>
-                    <div class="cd-value">{{ number_format($ttlWIPQtyOTHER ?? 0, 0, '.', ',') }}</div>
-                </div>
-            </div>
-        </div>        
-
-        {{-- Stats Grid WO --}}
-        <div class="cd-section cd-section-wo">
-            <div class="cd-section-header">
-                <div class="cd-section-title">
-                    WORK ORDER PROGRESS
-                </div>
-                <div class="cd-section-caption">
-                    Work Order real-time tracking performance
-                </div>
-            </div>
-            <div class="cd-grid cd-g5">
-                <div class="cd-card">
-                    <div class="cd-label">Plan WO Qty</div>
-                    <div class="cd-value">{{ number_format($ttlPlanQtyWO ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Input Qty</div>
-                    <div class="cd-value">{{ number_format($ttlInQtyWO ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Delivery Qty</div>
-                    <div class="cd-value">{{ number_format($ttlOutQtyWO ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Outstanding WO Qty</div>
-                    <div class="cd-value">{{ number_format($ttlOSQtyWO ?? 0, 0, '.', ',') }}</div>
-                </div>
-                <div class="cd-card">
-                    <div class="cd-label">Not yet Input Qty</div>
-                    <div class="cd-value">{{ number_format($ttlNotInQtyWO ?? 0, 0, '.', ',') }}</div>
-                </div>                
-            </div>
-        </div>        
-    </div>
-
-    {{-- ===== PRODUCTION OUTPUT, NG and REWORK ANALYSIS DASHBOARD ===== --}}
-    <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-        <h2 class="text-center text-3xl font-bold mt-0 mb-8">PRODUCTION OUTPUT, NG and REWORK ANALYSIS DASHBOARD</h2>
-        <div class="cd-main-subtitle">Please select the option :</div>
-        {{-- Filters --}}
-        <div class="cd-card">
-            <div class="cd-filters">
-                <div wire:ignore x-data="cdDatePicker(@entangle('dateFrom').live)" x-init="init()">
-                    <label>From</label>
-                    <input type="text" x-ref="input">
-                </div>
-                <div wire:ignore x-data="cdDatePicker(@entangle('dateTo').live)" x-init="init()">
-                    <label>To</label>
-                    <input type="text" x-ref="input">
-                </div>
-                <div>
-                    <label>Part Number</label>
-                    <select wire:model.live="itemFilter">
-                        <option value="">All Part Number</option>
-                        @foreach ($itemOptions as $opt)
-                            <option value="{{ $opt['code'] }}">{{ $opt['name'] }}</option>
-                        @endforeach
-                    </select>
-                </div>
-
-                <div>
-                    <label>Customer</label>
-                    <select wire:model.live="customerFilter">
-                        <option value="">All customers</option>
-                        @foreach ($customerOptions as $c)
-                            <option value="{{ $c }}">{{ $c }}</option>
-                        @endforeach
-                    </select>
-                </div>                
-
-                <div class="cd-btn-row">
-                    <button type="button" class="cd-btn" wire:click="setRange(1)">Today</button>
-                    <button type="button" class="cd-btn" wire:click="setRange(7)">7 days</button>
-                    <button type="button" class="cd-btn" wire:click="setRange(30)">30 days</button>
-                    <button type="button" class="cd-btn" wire:click="setRange(90)">90 days</button>
-                </div>                
-
-            </div>
-        </div>
-
-        {{-- ===== PRODUCTION, NG and KPIs ===== --}}
-        <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-            <div class="cd-dashboard-heading cd-heading-gap" style="margin-top:40px !important; padding-top:24px;">
+            {{-- ===== KPIs ===== --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
                 <h2 class="cd-main-title">PRODUCTION, NG and KPIs</h2>
             </div>
             <div class="cd-grid cd-g5">
@@ -687,35 +624,42 @@
                     <div class="cd-sub">in selected period</div>
                 </div>
             </div>
-        </div>
 
-        {{-- ===== DAILY OUPUT, NG AND REWORK RATE ===== --}}
-        <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-            <div class="cd-dashboard-heading cd-heading-gap" style="margin-top:40px !important; padding-top:24px;">
-                <h2 class="cd-main-title">DAILY OUPUT, NG AND REWORK RATE</h2>
-            </div>    
+            {{-- ===== Daily ===== --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
+                <h2 class="cd-main-title">DAILY OUTPUT, NG AND REWORK RATE</h2>
+            </div>
             <div class="cd-card">
                 <div class="cd-title">Detail</div>
                 <div class="cd-chart" wire:ignore><canvas id="cdDaily"></canvas></div>
             </div>
-        </div>
 
-        {{-- ===== OUTPUT BY PROCESS ===== --}}
-        <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-            <div class="cd-dashboard-heading cd-heading-gap" style="margin-top:40px !important; padding-top:24px;">
-                <h2 class="cd-main-title">OUTPUT BY PROCESS</h2>
-            </div>                
+            {{-- ===== OUTPUT PROCESS ===== --}}
+            {{-- Output by Division ===== --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
+                <h2 class="cd-main-title">OUTPUT BY DIVISION</h2>
+            </div>
+            <div class="cd-card">
+                <div class="cd-title">Output Qty by Division and Part Number</div>
+                <div class="cd-chart-row">
+                    <div class="cd-chart" wire:ignore><canvas id="cdDivision"></canvas></div>
+                    <div class="cd-legend" id="cdDivisionLegend" wire:ignore></div>
+                </div>
+            </div>
+
+            {{-- Output By All Process --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
+                <h2 class="cd-main-title">OUTPUT BY ALL PROCESS</h2>
+            </div>
             <div class="cd-card">
                 <div class="cd-title">Detail</div>
                 <div class="cd-chart" wire:ignore><canvas id="cdProcessOutput"></canvas></div>
-            </div>        
-        </div>
+            </div>
 
-        {{-- ===== OUTPUT AND NG SHARE BY PART NUMBER ===== --}}
-        <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-            <div class="cd-dashboard-heading cd-heading-gap" style="margin-top:40px !important; padding-top:24px;">
+            {{-- ===== Output and NG share by part number ===== --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
                 <h2 class="cd-main-title">OUTPUT AND NG SHARE BY PART NUMBER</h2>
-            </div> 
+            </div>
             <div class="cd-grid cd-g2">
                 <div class="cd-card">
                     <div class="cd-title">Output by Part Number</div>
@@ -726,51 +670,64 @@
                     <div class="cd-chart" wire:ignore><canvas id="cdNgItems"></canvas></div>
                 </div>
             </div>
-        </div>
 
-        {{-- ===== NG & RWK RATIO BY CATEGORY ===== --}}
-        <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-            <div class="cd-dashboard-heading cd-heading-gap" style="margin-top:40px !important; padding-top:24px;">
+            {{-- ===== NG ratio by category ===== --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
                 <h2 class="cd-main-title">NG RATIO BY CATEGORY</h2>
             </div>
-            <div class="cd-cards">
-                <div class="cd-card">
-                    <div class="cd-title">Detail</div>
-                    <div class="cd-chart" wire:ignore><canvas id="cdNgCategory"></canvas></div>
+            @foreach ([
+                ''    => 'ALL',
+                'DS'  => 'DOUBLE SIDE',
+                'DSH' => 'DOUBLE SIDE HASL',
+                'SSC' => 'SINGLE SIDE CARBON',
+                'SSR' => 'SINGLE SIDE REGULAR',
+                'OTH' => 'OTHER',
+            ] as $suffix => $groupName)
+                <div class="cd-grid cd-g2">
+                    <div class="cd-card">
+                        <div class="cd-title">{{ $groupName }} - Detail</div>
+                        <div class="cd-chart" wire:ignore><canvas id="cdNgCategory{{ $suffix }}"></canvas></div>
+                    </div>
+                    <div class="cd-card">
+                        <div class="cd-title">{{ $groupName }} - Summary</div>
+                        <div class="cd-chart" wire:ignore><canvas id="cdNgCategorySum{{ $suffix }}"></canvas></div>
+                    </div>
                 </div>
+            @endforeach
 
-                <div class="cd-card">
-                    <div class="cd-title">Summary</div>
-                    <div class="cd-chart" wire:ignore><canvas id="cdNgCategorySum"></canvas></div>
-                </div>
-            </div>
-
-            <div class="cd-dashboard-heading cd-heading-gap" style="margin-top:40px !important; padding-top:24px;">
+            {{-- ===== RWK ratio by category ===== --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
                 <h2 class="cd-main-title">REWORK RATIO BY CATEGORY</h2>
             </div>
-            <div class="cd-cards">
-                <div class="cd-card">
-                    <div class="cd-title">Detail</div>
-                    <div class="cd-chart" wire:ignore><canvas id="cdRwkCategory"></canvas></div>
+            @foreach ([
+                ''    => 'ALL',
+                'DS'  => 'DOUBLE SIDE',
+                'DSH' => 'DOUBLE SIDE HASL',
+                'SSC' => 'SINGLE SIDE CARBON',
+                'SSR' => 'SINGLE SIDE REGULAR',
+                'OTH' => 'OTHER',
+            ] as $suffix => $groupName)
+                <div class="cd-grid cd-g2">
+                    <div class="cd-card">
+                        <div class="cd-title">{{ $groupName }} - Detail</div>
+                        <div class="cd-chart" wire:ignore><canvas id="cdRwkCategory{{ $suffix }}"></canvas></div>
+                    </div>
+                    <div class="cd-card">
+                        <div class="cd-title">{{ $groupName }} - Summary</div>
+                        <div class="cd-chart" wire:ignore><canvas id="cdRwkCategorySum{{ $suffix }}"></canvas></div>
+                    </div>
                 </div>
-                <div class="cd-card">
-                    <div class="cd-title">Summary</div>
-                    <div class="cd-chart" wire:ignore><canvas id="cdRwkCategorySum"></canvas></div>
-                </div>
-            </div>
-        </div>
+            @endforeach
 
-        {{-- PRODUCTION OUTPUT BY CUSTOMER --}}
-        <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-            <div class="cd-dashboard-heading cd-heading-gap" style="margin-top:40px !important; padding-top:24px;">
+            {{-- ===== Customer ===== --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
                 <h2 class="cd-main-title">PRODUCTION OUTPUT BY CUSTOMER</h2>
-            </div>        
+            </div>
             <div class="cd-grid cd-g2">
                 <div class="cd-card">
                     <div class="cd-title">Output &amp; NG Rate by Customer</div>
                     <div class="cd-chart" wire:ignore><canvas id="cdCustomer"></canvas></div>
                 </div>
-
                 <div class="cd-card">
                     <div class="cd-title">Customer Summary</div>
                     <table class="cd-table">
@@ -791,14 +748,11 @@
                     </table>
                 </div>
             </div>
-        </div>
 
-        {{-- PRODUCTION OUTPUT BY PART NUMBER --}}
-        <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-            <div class="cd-dashboard-heading cd-heading-gap" style="margin-top:40px !important; padding-top:24px;">
+            {{-- ===== Part number & process ===== --}}
+            <div class="cd-dashboard-heading cd-heading-gap">
                 <h2 class="cd-main-title">PRODUCTION OUTPUT BY PART NUMBER</h2>
-            </div>             
-
+            </div>
             <div class="cd-grid cd-g2">
                 <div class="cd-card">
                     <div class="cd-title">Part Number Summary</div>
@@ -819,7 +773,6 @@
                         </tbody>
                     </table>
                 </div>
-
                 <div class="cd-card">
                     <div class="cd-title">Process Summary</div>
                     <table class="cd-table">

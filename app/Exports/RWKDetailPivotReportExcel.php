@@ -18,9 +18,9 @@ use PhpOffice\PhpSpreadsheet\Chart\DataSeriesValues;
 use PhpOffice\PhpSpreadsheet\Chart\Legend;
 use PhpOffice\PhpSpreadsheet\Chart\PlotArea;
 use PhpOffice\PhpSpreadsheet\Chart\Title;
-
-use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
+use PhpOffice\PhpSpreadsheet\Chart\Layout;
+use Carbon\Carbon;
 
 class RWKDetailPivotReportExcel implements
     FromCollection,
@@ -31,23 +31,25 @@ class RWKDetailPivotReportExcel implements
 {
     protected Collection $data;
     protected string $reportTitle;
-    protected string $reportGroup;    
+    protected string $reportGroup;
     protected ?string $dateFrom = null;
-    protected ?string $dateTo = null;    
+    protected ?string $dateTo = null;
     protected array $columns = [];
+
+    protected float $rwkStandard = 0.009; // 0.90%
 
     public function __construct(
         Collection $data,
         string $reportTitle = 'REWORK DETAIL BY GROUP',
         string $reportGroup = 'CATEGORY',
         ?string $dateFrom = null,
-        ?string $dateTo = null        
+        ?string $dateTo = null
     ) {
         $this->data = $data;
         $this->reportTitle = $reportTitle;
         $this->reportGroup = $reportGroup;
         $this->dateFrom = $dateFrom;
-        $this->dateTo = $dateTo;        
+        $this->dateTo = $dateTo;
         if ($data->isNotEmpty()) {
             $this->columns = array_keys(
                 $data->first()->getAttributes()
@@ -70,7 +72,7 @@ class RWKDetailPivotReportExcel implements
         }
 
         return 'Print Date : All dates';
-    }    
+    }
 
     /* ---------------------------------
        DATA
@@ -116,7 +118,7 @@ class RWKDetailPivotReportExcel implements
             if (in_array($col, [
                 'WO NO',
                 'PART NO',
-                'TYPE'
+                'GROUP ITEM'
             ])) {
 
                 $topHeader[] = $label;
@@ -156,7 +158,7 @@ class RWKDetailPivotReportExcel implements
 
     public function title(): string
     {
-        return 'REWORK DETAIL REPORT';
+        return 'REWORK DETAIL BY GROUP';
     }
 
     /* ---------------------------------
@@ -230,7 +232,7 @@ class RWKDetailPivotReportExcel implements
                     if (in_array($currentCol, [
                         'WO NO',
                         'PART NO',
-                        'TYPE',
+                        'GROUP ITEM',
                         'OUT QTY',
                         'FGS QTY'
                     ])) {
@@ -304,7 +306,7 @@ class RWKDetailPivotReportExcel implements
                 $sheet->setCellValue("A{$totalRow}", "TOTAL");
 
                 // dynamic numeric columns start after fixed cols
-                foreach (range(5, $columnCount) as $i) {
+                for ($i = 5; $i <= $columnCount; $i++) {
 
                     $col = Coordinate::stringFromColumnIndex($i);
 
@@ -320,7 +322,7 @@ class RWKDetailPivotReportExcel implements
 
                 /* ---------- HIDE ZERO ---------- */
 
-                foreach (range(5, $columnCount) as $i) {
+                for ($i = 5; $i <= $columnCount; $i++) {
 
                     $colLetter = Coordinate::stringFromColumnIndex($i);
 
@@ -341,438 +343,416 @@ class RWKDetailPivotReportExcel implements
                 ->setBorderStyle(Border::BORDER_THIN);
 
 
-                /* ---------- TOTAL RWK BY GROUP SHEET ---------- */
+                /*
+                |==========================================================================
+                | SHEET : TOTAL RWK BY GROUP  (split by GROUP ITEM)
+                |
+                | Left table  (A:F) : GROUP ITEM | CATEGORY | RWK NAME | RWK QTY | RWK RATIO | STANDARD
+                | Right table (H:L) : GROUP ITEM | CATEGORY | RWK QTY | RWK RATIO | STANDARD
+                | Charts      (O:AG): per GROUP ITEM -> RWK RATIO CHART + RWK RATIO BY CATEGORY
+                |                     side by side in the same row
+                |==========================================================================
+                */
 
                 $spreadsheet = $sheet->getParent();
 
-                /*
-                |--------------------------------------------------------------------------
-                | Create Chart Sheet
-                |--------------------------------------------------------------------------
-                */
-
+                $csTitle    = 'TOTAL RWK BY GROUP';
                 $chartSheet = $spreadsheet->createSheet();
-                $chartSheet->setTitle('TOTAL RWK BY GROUP');
+                $chartSheet->setTitle($csTitle);
 
-                /*
-                |--------------------------------------------------------------------------
-                | SHEET TITLE
-                |--------------------------------------------------------------------------
-                */
+                $ref = fn (string $range) => "'{$csTitle}'!{$range}";
 
-                $chartSheet->mergeCells('A1:D1');
+                $fmtQty   = '#,##0';
+                $fmtRatio = '0.00%';
+                $noGroup  = 'NO GROUP';
 
+                /* ---------- SHEET TITLE ---------- */
+
+                $chartSheet->mergeCells('A1:F1');
                 $chartSheet->setCellValue('A1', 'TOTAL RWK BY ' . $this->reportGroup);
-
-                $chartSheet->getStyle('A1')->getFont()
-                    ->setBold(true)
-                    ->setSize(16);
-
+                $chartSheet->getStyle('A1')->getFont()->setBold(true)->setSize(16);
                 $chartSheet->getStyle('A1')->getAlignment()
                     ->setHorizontal(Alignment::HORIZONTAL_LEFT)
                     ->setVertical(Alignment::VERTICAL_CENTER);
 
-                /*
-                |--------------------------------------------------------------------------
-                | Build Chart Data
-                |--------------------------------------------------------------------------
-                */
+                /* ---------- HEADERS ---------- */
 
-                $chartSheet->setCellValue('A3', $this->reportGroup);
-                $chartSheet->setCellValue('B3', 'RWK NAME');
-                $chartSheet->setCellValue('C3', 'RWK QTY');
-                $chartSheet->setCellValue('D3', 'RWK RATIO');
-                $chartSheet->getStyle('A3:D3')->getFont()->setBold(true);     
+                $chartSheet->fromArray([
+                    'GROUP ITEM', $this->reportGroup, 'RWK NAME', 'RWK QTY', 'RWK RATIO', 'STANDARD (0.90%)',
+                ], null, 'A3');
 
-                $chartRow = 4;
+                $chartSheet->fromArray([
+                    'GROUP ITEM', $this->reportGroup, 'RWK QTY', 'RWK RATIO', 'STANDARD (0.90%)',
+                ], null, 'H3');
 
-                /*
-                |--------------------------------------------------------------------------
-                | Get TOTAL OUT QTY (LINUX SAFE)
-                |--------------------------------------------------------------------------
-                */
-
-                $inQtyColIndex = array_search('OUT QTY', $this->columns);
-
-                $totalInQty = 0;
-
-                if ($inQtyColIndex !== false) {
-
-                    $inQtyColLetter = Coordinate::stringFromColumnIndex(
-                        $inQtyColIndex + 1
-                    );
-
-                    for ($r = $dataStartRow; $r <= $dataEndRow; $r++) {
-
-                        $cellValue = $sheet
-                            ->getCell("{$inQtyColLetter}{$r}")
-                            ->getValue();
-
-                        $totalInQty += (float) $cellValue;
-                    }
+                foreach (['A3:F3', 'H3:L3'] as $hdr) {
+                    $chartSheet->getStyle($hdr)->getFont()->setBold(true);
+                    $chartSheet->getStyle($hdr)->getAlignment()
+                        ->setHorizontal(Alignment::HORIZONTAL_CENTER)
+                        ->setVertical(Alignment::VERTICAL_CENTER);
+                    $chartSheet->getStyle($hdr)->getBorders()->getAllBorders()
+                        ->setBorderStyle(Border::BORDER_THIN);
                 }
 
-                /*
-                |--------------------------------------------------------------------------
-                | RWK totals grouped by RWK NAME only (ignores process)
-                | Used by the "TOTAL RWK BY NAME" sheet below
-                |--------------------------------------------------------------------------
-                */
-                $rwkNameTotals = [];
+                /* ---------- Locate GROUP ITEM / OUT QTY columns on the detail sheet ---------- */
 
-                /*
-                |--------------------------------------------------------------------------
-                | Sum TOTAL per dynamic column
-                |--------------------------------------------------------------------------
-                */
+                $outIdx   = array_search('OUT QTY', $this->columns);
+                $groupIdx = array_search('GROUP ITEM', $this->columns);
 
-                $groupTotals = [];
-                $chartRows = [];
+                $outCol   = $outIdx   !== false ? Coordinate::stringFromColumnIndex($outIdx + 1)   : null;
+                $groupCol = $groupIdx !== false ? Coordinate::stringFromColumnIndex($groupIdx + 1) : null;
 
-                foreach (range(5, $columnCount) as $i) {
+                /* ---------- GROUP ITEM per row + OUT QTY per GROUP ITEM (LINUX SAFE) ---------- */
+
+                $rowGroup    = [];
+                $groupOutQty = [];
+
+                for ($r = $dataStartRow; $r <= $dataEndRow; $r++) {
+
+                    $g = $groupCol
+                        ? trim((string) $sheet->getCell("{$groupCol}{$r}")->getValue())
+                        : '';
+
+                    if ($g === '') {
+                        $g = $noGroup;
+                    }
+
+                    $rowGroup[$r] = $g;
+
+                    $groupOutQty[$g] = ($groupOutQty[$g] ?? 0)
+                        + ($outCol ? (float) $sheet->getCell("{$outCol}{$r}")->getValue() : 0);
+                }
+
+                $totalInQty = array_sum($groupOutQty);
+
+                /* ---------- RWK QTY per GROUP ITEM / CATEGORY / RWK NAME ---------- */
+
+                $rwkNameTotals = [];   // used by "TOTAL RWK BY NAME" sheet (all groups)
+                $detail       = [];   // [group][] = ['div' => , 'rwk' => , 'qty' => ]
+                $catTotals    = [];   // [group][category] = qty
+
+                for ($i = 5; $i <= $columnCount; $i++) {
 
                     $colName = $this->columns[$i - 1] ?? '';
+                    $upper   = strtoupper(trim($colName));
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | SKIP OUT QTY COLUMN
-                    |--------------------------------------------------------------------------
-                    */
-                    if (strtoupper(trim($colName)) == 'OUT QTY' || strtoupper(trim($colName)) == 'FGS QTY') {
+                    if ($upper === 'OUT QTY' || $upper === 'FGS QTY' || $upper === 'GROUP ITEM') {
                         continue;
                     }
 
                     $colLetter = Coordinate::stringFromColumnIndex($i);
 
-                    /*
-                    Convert:
-                    PROCNAME_RWKNAME
-                    into RWKNAME only
-                    */
                     if (preg_match('/^(.*?)_(.*)$/', $colName, $match)) {
-
-                        $divName = strtoupper(
-                            str_replace('_', ' ', $match[1])
-                        );
-
-                        $rwkName = strtoupper(
-                            str_replace('_', ' ', $match[2])
-                        );
-
+                        $divName = strtoupper(str_replace('_', ' ', $match[1]));
+                        $rwkName  = strtoupper(str_replace('_', ' ', $match[2]));
                     } else {
-
                         $divName = '';
-                        $rwkName = $colName;
+                        $rwkName  = $colName;
                     }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | TOTAL RWK QTY (LINUX SAFE)
-                    |--------------------------------------------------------------------------
-                    */
-
-                    $rwkQty = 0;
+                    $perGroup = [];
 
                     for ($r = $dataStartRow; $r <= $dataEndRow; $r++) {
 
-                        $cellValue = $sheet
-                            ->getCell("{$colLetter}{$r}")
-                            ->getValue();
+                        $v = (float) $sheet->getCell("{$colLetter}{$r}")->getValue();
 
-                        $rwkQty += (float) $cellValue;
+                        if ($v != 0) {
+                            $perGroup[$rowGroup[$r]] = ($perGroup[$rowGroup[$r]] ?? 0) + $v;
+                        }
                     }
 
-                    /*
-                    |--------------------------------------------------------------------------
-                    | Accumulate by RWK NAME (for new sheet)
-                    |--------------------------------------------------------------------------
-                    */
+                    foreach ($perGroup as $g => $qty) {
 
-                    if ($rwkQty != 0) {
-
-                        $rwkNameTotals[$rwkName] =
-                            ($rwkNameTotals[$rwkName] ?? 0) + $rwkQty;
-
-                        $groupKey = $divName !== '' ? $divName : 'OTHER';
-                        $groupTotals[$groupKey] = ($groupTotals[$groupKey] ?? 0) + $rwkQty;
-                    }                    
-
-                    /*
-                    |--------------------------------------------------------------------------
-                    | Percentage
-                    |--------------------------------------------------------------------------
-                    */
-
-                    if ($totalInQty > 0) {
-
-                        $totalValue = $rwkQty / $totalInQty;
-
-                    } else {
-
-                        $totalValue = 0;
-                    }
-
-                    /*
-                    Skip empty totals
-                    */
-                    if ((float)$totalValue == 0) {
-                        continue;
-                    }
-
-                    $chartRows[] = [
-                        'div'   => $divName,
-                        'rwk'    => $rwkName,
-                        'qty'   => $rwkQty,
-                        'ratio' => $totalValue,
-                    ];
-
-                }
-
-                // Sort by category A-Z (blank category last); within a category the original column order is kept
-                usort($chartRows, function ($a, $b) {
-                    if ($a['div'] === '' && $b['div'] !== '') return 1;
-                    if ($b['div'] === '' && $a['div'] !== '') return -1;
-                    return strnatcasecmp($a['div'], $b['div']);
-                });
-
-                $prevDiv     = null;
-                $divStartRow = $chartRow;
-
-                foreach ($chartRows as $r) {
-
-                    // Category changed: close the previous group and merge it
-                    if ($r['div'] !== $prevDiv) {
-
-                        if ($prevDiv !== null && $prevDiv !== '' && ($chartRow - 1) > $divStartRow) {
-                            $chartSheet->mergeCells("A{$divStartRow}:A" . ($chartRow - 1));
+                        if ($qty == 0) {
+                            continue;
                         }
 
-                        $divStartRow = $chartRow;
-                        $prevDiv     = $r['div'];
+                        $rwkNameTotals[$rwkName] = ($rwkNameTotals[$rwkName] ?? 0) + $qty;
 
-                        $chartSheet->setCellValue("A{$chartRow}", $r['div']);
+                        $detail[$g][] = [
+                            'div' => $divName,
+                            'rwk'  => $rwkName,
+                            'qty' => $qty,
+                        ];
+
+                        $catKey = $divName !== '' ? $divName : 'OTHER';
+                        $catTotals[$g][$catKey] = ($catTotals[$g][$catKey] ?? 0) + $qty;
                     }
-
-                    $chartSheet->setCellValue("B{$chartRow}", $r['rwk']);
-                    $chartSheet->setCellValue("C{$chartRow}", $r['qty']);
-                    $chartSheet->setCellValue("D{$chartRow}", $r['ratio']);
-
-                    $chartSheet->getStyle("C{$chartRow}")
-                        ->getNumberFormat()->setFormatCode('#,##0');
-                    $chartSheet->getStyle("D{$chartRow}")
-                        ->getNumberFormat()->setFormatCode('0.00%');
-
-                    $chartRow++;
                 }
 
-                // Merge the last group
-                if ($prevDiv !== null && $prevDiv !== '' && ($chartRow - 1) > $divStartRow) {
-                    $chartSheet->mergeCells("A{$divStartRow}:A" . ($chartRow - 1));
-                }
-                /*
-                |--------------------------------------------------------------------------
-                | Auto Size
-                |--------------------------------------------------------------------------
-                */
+                /* ---------- SORT : GROUP ITEM, CATEGORY, RWK NAME ---------- */
 
-                $chartSheet->getColumnDimension('A')->setAutoSize(true);
-                $chartSheet->getColumnDimension('B')->setAutoSize(true);
-                $chartSheet->getColumnDimension('C')->setAutoSize(true);
-                $chartSheet->getColumnDimension('D')->setAutoSize(true);
+                uksort($detail, function ($a, $b) use ($noGroup) {
+                    if ($a === $noGroup && $b !== $noGroup) return 1;
+                    if ($b === $noGroup && $a !== $noGroup) return -1;
+                    return strnatcasecmp((string) $a, (string) $b);
+                });
 
-                if ($chartRow > 4) {
-                    $chartSheet->getStyle("A4:D" . ($chartRow - 1))
-                        ->getAlignment()
-                        ->setVertical(Alignment::VERTICAL_CENTER);
-                    $chartSheet->getStyle("A3:D" . ($chartRow - 1))
-                        ->getBorders()
-                        ->getAllBorders()
-                        ->setBorderStyle(Border::BORDER_THIN);
-                }              
-
-                /*
-                |--------------------------------------------------------------------------
-                | Create Chart
-                |--------------------------------------------------------------------------
-                */
-
-                $dataSeriesLabels = [
-                    new DataSeriesValues(
-                        DataSeriesValues::DATASERIES_TYPE_STRING,
-                        "'TOTAL RWK BY GROUP'!\$D\$3",
-                        null,
-                        1
-                    )
-                ];
-
-                $xAxisTickValues = [
-                    new DataSeriesValues(
-                        DataSeriesValues::DATASERIES_TYPE_STRING,
-                        "'TOTAL RWK BY GROUP'!\$B\$4:\$B\$" . ($chartRow - 1),
-                        null,
-                        ($chartRow - 2)
-                    )
-                ];
-
-                $dataSeriesValues = [
-                    new DataSeriesValues(
-                        DataSeriesValues::DATASERIES_TYPE_NUMBER,
-                        "'TOTAL RWK BY GROUP'!\$D\$4:\$D\$" . ($chartRow - 1),
-                        '0.00%',
-                        ($chartRow - 2)
-                    )
-                ];
-
-                /*
-                |--------------------------------------------------------------------------
-                | Plot
-                |--------------------------------------------------------------------------
-                */
-
-                $series = new DataSeries(
-                    DataSeries::TYPE_BARCHART,
-                    DataSeries::GROUPING_CLUSTERED,
-                    range(0, count($dataSeriesValues) - 1),
-                    $dataSeriesLabels,
-                    $xAxisTickValues,
-                    $dataSeriesValues
-                );
-
-                $series->setPlotDirection(
-                    DataSeries::DIRECTION_COL
-                );
-
-                $plotArea = new PlotArea(null, [$series]);
-
-                $legend = new Legend(
-                    Legend::POSITION_RIGHT,
-                    null,
-                    false
-                );
-
-                $title = new Title('RWK RATIO CHART');
-
-                $chart = new Chart(
-                    'rwk_chart',
-                    $title,
-                    $legend,
-                    $plotArea
-                );
-
-                /*
-                |--------------------------------------------------------------------------
-                | Chart Position
-                |--------------------------------------------------------------------------
-                */
-
-                $chart->setTopLeftPosition('J2');
-                $chart->setBottomRightPosition('S20');
-
-                /*
-                |--------------------------------------------------------------------------
-                | Add Chart
-                |--------------------------------------------------------------------------
-                */
-
-                $chartSheet->addChart($chart);
-
-                /* ---------- RWK RATIO BY GROUP (summary table + chart) ---------- */
-
-                arsort($groupTotals);
-
-                $chartSheet->setCellValue('F3', $this->reportGroup);
-                $chartSheet->setCellValue('G3', 'RWK QTY');
-                $chartSheet->setCellValue('H3', 'RWK RATIO');
-
-                $chartSheet->getStyle('F3:H3')->getFont()->setBold(true);
-                $chartSheet->getStyle('F3:H3')->getAlignment()
-                    ->setHorizontal(Alignment::HORIZONTAL_CENTER)
-                    ->setVertical(Alignment::VERTICAL_CENTER);
-
-                $grpRow = 4;
-
-                foreach ($groupTotals as $grpName => $grpQty) {
-
-                    $chartSheet->setCellValue("F{$grpRow}", $grpName);
-                    $chartSheet->setCellValue("G{$grpRow}", $grpQty);
-                    $chartSheet->setCellValue(
-                        "H{$grpRow}",
-                        $totalInQty > 0 ? $grpQty / $totalInQty : 0
-                    );
-
-                    $chartSheet->getStyle("G{$grpRow}")
-                        ->getNumberFormat()->setFormatCode('#,##0');
-                    $chartSheet->getStyle("H{$grpRow}")
-                        ->getNumberFormat()->setFormatCode('0.00%');
-
-                    $grpRow++;
+                foreach ($detail as $g => $items) {
+                    usort($items, function ($a, $b) {
+                        // blank category last
+                        if ($a['div'] === '' && $b['div'] !== '') return 1;
+                        if ($b['div'] === '' && $a['div'] !== '') return -1;
+                        return strnatcasecmp($a['div'], $b['div'])
+                            ?: strnatcasecmp($a['rwk'], $b['rwk']);
+                    });
+                    $detail[$g] = $items;
                 }
 
-                $grpLast = $grpRow - 1;
+                /* ---------- Chart builder (bar = ratio, line = standard) ---------- */
 
-                $chartSheet->getColumnDimension('F')->setAutoSize(true);
-                $chartSheet->getColumnDimension('G')->setAutoSize(true);
-                $chartSheet->getColumnDimension('H')->setAutoSize(true);
+                $makeChart = function (
+                    string $name,
+                    string $title,
+                    string $catRange,
+                    string $valLabelCell,
+                    string $valRange,
+                    string $stdLabelCell,
+                    string $stdRange,
+                    int $count
+                ) use ($ref) {
 
-                if ($grpLast >= 4) {
-
-                    $chartSheet->getStyle("F3:H{$grpLast}")
-                        ->getBorders()
-                        ->getAllBorders()
-                        ->setBorderStyle(Border::BORDER_THIN);
-
-                    $grpCount = $grpLast - 3;
-
-                    $grpLabels = [
-                        new DataSeriesValues(
-                            DataSeriesValues::DATASERIES_TYPE_STRING,
-                            "'TOTAL RWK BY GROUP'!\$H\$3",
-                            null,
-                            1
-                        )
+                    $categories = [
+                        new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING,
+                            $ref($catRange), null, $count)
                     ];
 
-                    $grpCategories = [
-                        new DataSeriesValues(
-                            DataSeriesValues::DATASERIES_TYPE_STRING,
-                            "'TOTAL RWK BY GROUP'!\$F\$4:\$F\${$grpLast}",
-                            null,
-                            $grpCount
-                        )
-                    ];
-
-                    $grpValues = [
-                        new DataSeriesValues(
-                            DataSeriesValues::DATASERIES_TYPE_NUMBER,
-                            "'TOTAL RWK BY GROUP'!\$H\$4:\$H\${$grpLast}",
-                            '0.00%',
-                            $grpCount
-                        )
-                    ];
-
-                    $grpSeries = new DataSeries(
+                    $bar = new DataSeries(
                         DataSeries::TYPE_BARCHART,
                         DataSeries::GROUPING_CLUSTERED,
-                        range(0, count($grpValues) - 1),
-                        $grpLabels,
-                        $grpCategories,
-                        $grpValues
+                        [0],
+                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $ref($valLabelCell), null, 1)],
+                        $categories,
+                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER, $ref($valRange), '0.00%', $count)]
                     );
+                    $bar->setPlotDirection(DataSeries::DIRECTION_COL);
 
-                    $grpSeries->setPlotDirection(DataSeries::DIRECTION_COL);
+                    $stdValues = new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_NUMBER,
+                        $ref($stdRange), '0.00%', $count);
+                    $stdValues->setPointMarker('square');
 
-                    $grpChart = new Chart(
-                        'rwk_ratio_by_group_chart',
-                        new Title('RWK RATIO BY ' . $this->reportGroup),
-                        new Legend(Legend::POSITION_RIGHT, null, false),
-                        new PlotArea(null, [$grpSeries])
+                    $line = new DataSeries(
+                        DataSeries::TYPE_LINECHART,
+                        DataSeries::GROUPING_STANDARD,
+                        [1],
+                        [new DataSeriesValues(DataSeriesValues::DATASERIES_TYPE_STRING, $ref($stdLabelCell), null, 1)],
+                        $categories,
+                        [$stdValues]
                     );
+                    $line->setPlotDirection(DataSeries::DIRECTION_COL);
+                    $line->setSmoothLine(false);
 
-                    $grpChart->setTopLeftPosition('J22');
-                    $grpChart->setBottomRightPosition('S40');
+                    return new Chart(
+                        $name,
+                        new Title($title),
+                        new Legend(Legend::POSITION_BOTTOM, null, false),
+                        new PlotArea(null, [$bar, $line])
+                    );
+                };
 
-                    $chartSheet->addChart($grpChart);
-                }                
+                /* ---------- WRITE BLOCKS PER GROUP ITEM ---------- */
+
+                $row          = 4;
+                $nextChartRow = 3;
+                $chartNo      = 0;
+                $chartHeight  = 18;
+
+                foreach ($detail as $g => $items) {
+
+                    $outQty = $groupOutQty[$g] ?? 0;
+                    $ratio  = fn ($q) => $outQty > 0 ? $q / $outQty : 0;
+
+                    $blockStart = $row;
+
+                    /* ----- Left table : detail by CATEGORY / RWK NAME ----- */
+
+                    $r        = $blockStart;
+                    $prevDiv  = null;
+                    $divStart = $r;
+
+                    foreach ($items as $it) {
+
+                        if ($it['div'] !== $prevDiv) {
+
+                            if ($prevDiv !== null && $prevDiv !== '' && ($r - 1) > $divStart) {
+                                $chartSheet->mergeCells("B{$divStart}:B" . ($r - 1));
+                            }
+
+                            $divStart = $r;
+                            $prevDiv  = $it['div'];
+
+                            $chartSheet->setCellValue("B{$r}", $it['div']);
+                        }
+
+                        $chartSheet->setCellValue("C{$r}", $it['rwk']);
+                        $chartSheet->setCellValue("D{$r}", $it['qty']);
+                        $chartSheet->setCellValue("E{$r}", $ratio($it['qty']));
+                        $chartSheet->setCellValue("F{$r}", $this->rwkStandard);
+
+                        $r++;
+                    }
+
+                    if ($prevDiv !== null && $prevDiv !== '' && ($r - 1) > $divStart) {
+                        $chartSheet->mergeCells("B{$divStart}:B" . ($r - 1));
+                    }
+
+                    // GROUP ITEM subtotal row
+                    $sub1     = $r;
+                    $groupQty = array_sum(array_column($items, 'qty'));
+
+                    $chartSheet->setCellValue("C{$sub1}", 'TOTAL');
+                    $chartSheet->setCellValue("D{$sub1}", $groupQty);
+                    $chartSheet->setCellValue("E{$sub1}", $ratio($groupQty));
+                    $chartSheet->setCellValue("F{$sub1}", $this->rwkStandard);
+
+                    // GROUP ITEM cell (merged across the whole block)
+                    $chartSheet->setCellValueExplicit(
+                        "A{$blockStart}",
+                        (string) $g,
+                        \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+                    );
+                    if ($sub1 > $blockStart) {
+                        $chartSheet->mergeCells("A{$blockStart}:A{$sub1}");
+                    }
+
+                    /* ----- Right table : summary by CATEGORY (same starting row) ----- */
+
+                    $cats = $catTotals[$g] ?? [];
+                    arsort($cats);
+
+                    $r2 = $blockStart;
+
+                    foreach ($cats as $catName => $catQty) {
+                        $chartSheet->setCellValue("I{$r2}", $catName);
+                        $chartSheet->setCellValue("J{$r2}", $catQty);
+                        $chartSheet->setCellValue("K{$r2}", $ratio($catQty));
+                        $chartSheet->setCellValue("L{$r2}", $this->rwkStandard);
+                        $r2++;
+                    }
+
+                    $sub2 = $r2;
+
+                    $chartSheet->setCellValue("I{$sub2}", 'TOTAL');
+                    $chartSheet->setCellValue("J{$sub2}", $groupQty);
+                    $chartSheet->setCellValue("K{$sub2}", $ratio($groupQty));
+                    $chartSheet->setCellValue("L{$sub2}", $this->rwkStandard);
+
+                    $chartSheet->setCellValueExplicit(
+                        "H{$blockStart}",
+                        (string) $g,
+                        \PhpOffice\PhpSpreadsheet\Cell\DataType::TYPE_STRING
+                    );
+                    if ($sub2 > $blockStart) {
+                        $chartSheet->mergeCells("H{$blockStart}:H{$sub2}");
+                    }
+
+                    /* ----- Styles ----- */
+
+                    $chartSheet->getStyle("D{$blockStart}:D{$sub1}")->getNumberFormat()->setFormatCode($fmtQty);
+                    $chartSheet->getStyle("E{$blockStart}:F{$sub1}")->getNumberFormat()->setFormatCode($fmtRatio);
+                    $chartSheet->getStyle("J{$blockStart}:J{$sub2}")->getNumberFormat()->setFormatCode($fmtQty);
+                    $chartSheet->getStyle("K{$blockStart}:L{$sub2}")->getNumberFormat()->setFormatCode($fmtRatio);
+
+                    $chartSheet->getStyle("B{$sub1}:F{$sub1}")->getFont()->setBold(true);
+                    $chartSheet->getStyle("I{$sub2}:L{$sub2}")->getFont()->setBold(true);
+                    $chartSheet->getStyle("A{$blockStart}:A{$sub1}")->getFont()->setBold(true);
+                    $chartSheet->getStyle("H{$blockStart}:H{$sub2}")->getFont()->setBold(true);
+
+                    $chartSheet->getStyle("A{$blockStart}:F{$sub1}")->getAlignment()
+                        ->setVertical(Alignment::VERTICAL_CENTER);
+                    $chartSheet->getStyle("H{$blockStart}:L{$sub2}")->getAlignment()
+                        ->setVertical(Alignment::VERTICAL_CENTER);
+
+                    $chartSheet->getStyle("A{$blockStart}:F{$sub1}")->getBorders()->getAllBorders()
+                        ->setBorderStyle(Border::BORDER_THIN);
+                    $chartSheet->getStyle("H{$blockStart}:L{$sub2}")->getBorders()->getAllBorders()
+                        ->setBorderStyle(Border::BORDER_THIN);
+
+                    /* ----- Charts for this GROUP ITEM (same row, side by side) ----- */
+
+                    $chartNo++;
+
+                    // align with the block when possible, never overlap the previous pair
+                    $chartTop    = max($blockStart, $nextChartRow);
+                    $chartBottom = $chartTop + $chartHeight;
+
+                    $count1 = $sub1 - $blockStart + 1;
+                    $count2 = $sub2 - $blockStart + 1;
+
+                    $ratioChart = $makeChart(
+                        "rwk_chart_{$chartNo}",
+                        "RWK RATIO CHART - {$g}",
+                        "\$C\${$blockStart}:\$C\${$sub1}",
+                        '$E$3',
+                        "\$E\${$blockStart}:\$E\${$sub1}",
+                        '$F$3',
+                        "\$F\${$blockStart}:\$F\${$sub1}",
+                        $count1
+                    );
+                    $ratioChart->setTopLeftPosition("O{$chartTop}");
+                    $ratioChart->setBottomRightPosition("W{$chartBottom}");
+                    $chartSheet->addChart($ratioChart);
+
+                    $catChart = $makeChart(
+                        "rwk_ratio_by_group_chart_{$chartNo}",
+                        "RWK RATIO BY {$this->reportGroup} - {$g}",
+                        "\$I\${$blockStart}:\$I\${$sub2}",
+                        '$K$3',
+                        "\$K\${$blockStart}:\$K\${$sub2}",
+                        '$L$3',
+                        "\$L\${$blockStart}:\$L\${$sub2}",
+                        $count2
+                    );
+                    $catChart->setTopLeftPosition("Y{$chartTop}");
+                    $catChart->setBottomRightPosition("AG{$chartBottom}");
+                    $chartSheet->addChart($catChart);
+
+                    $nextChartRow = $chartBottom + 2;
+
+                    // one empty row between GROUP ITEM blocks
+                    $row = $sub1 + 2;
+                }
+
+                /* ---------- GRAND TOTAL (all GROUP ITEMs) ---------- */
+
+                if ($chartNo > 0) {
+
+                    $grandRwkQty   = array_sum($rwkNameTotals);
+                    $grandRwkRatio = $totalInQty > 0 ? $grandRwkQty / $totalInQty : 0;
+
+                    $chartSheet->setCellValue("A{$row}", 'GRAND TOTAL');
+                    $chartSheet->mergeCells("A{$row}:C{$row}");
+                    $chartSheet->setCellValue("D{$row}", $grandRwkQty);
+                    $chartSheet->setCellValue("E{$row}", $grandRwkRatio);
+                    $chartSheet->setCellValue("F{$row}", $this->rwkStandard);
+
+                    $chartSheet->setCellValue("H{$row}", 'GRAND TOTAL');
+                    $chartSheet->mergeCells("H{$row}:I{$row}");
+                    $chartSheet->setCellValue("J{$row}", $grandRwkQty);
+                    $chartSheet->setCellValue("K{$row}", $grandRwkRatio);
+                    $chartSheet->setCellValue("L{$row}", $this->rwkStandard);
+
+                    $chartSheet->getStyle("D{$row}")->getNumberFormat()->setFormatCode($fmtQty);
+                    $chartSheet->getStyle("E{$row}:F{$row}")->getNumberFormat()->setFormatCode($fmtRatio);
+                    $chartSheet->getStyle("J{$row}")->getNumberFormat()->setFormatCode($fmtQty);
+                    $chartSheet->getStyle("K{$row}:L{$row}")->getNumberFormat()->setFormatCode($fmtRatio);
+
+                    foreach (["A{$row}:F{$row}", "H{$row}:L{$row}"] as $gt) {
+                        $chartSheet->getStyle($gt)->getFont()->setBold(true);
+                        $chartSheet->getStyle($gt)->getBorders()->getAllBorders()
+                            ->setBorderStyle(Border::BORDER_THIN);
+                    }
+                }
+
+                /* ---------- Column widths ---------- */
+
+                foreach (['A', 'B', 'C', 'D', 'E', 'F', 'H', 'I', 'J', 'K', 'L'] as $c) {
+                    $chartSheet->getColumnDimension($c)->setAutoSize(true);
+                }
+                $chartSheet->getColumnDimension('G')->setWidth(3);
+                $chartSheet->getColumnDimension('M')->setWidth(3);
+
+                $chartSheet->freezePane('A4');
 
                 /*
                 |==========================================================================
@@ -875,7 +855,7 @@ class RWKDetailPivotReportExcel implements
                     $rwkSheet->getStyle("A4:C" . ($rwkRow - 1))
                         ->getAlignment()
                         ->setVertical(Alignment::VERTICAL_CENTER);
-                }                   
+                }
 
                 /* ---------- CHART (only when there is data) ---------- */
 

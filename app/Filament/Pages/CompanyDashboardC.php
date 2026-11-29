@@ -95,11 +95,12 @@ class CompanyDashboardC extends Page
             ->select(
                 DB::raw('DATE(end_time) as d'),
                 'itm_cd',
-                DB::raw('MAX(itm_cd) as itm_cd'),
                 DB::raw("COALESCE(NULLIF(TRIM(itm_grp), ''), 'Unassigned') as grp"),
                 DB::raw("COALESCE(NULLIF(TRIM(cust_nm), ''), 'Unassigned') as cust"),
                 'proc_cd',
+                'seq_no',
                 DB::raw('MAX(TRIM(proc_nm)) as proc_nm'),
+                DB::raw("MAX(COALESCE(NULLIF(TRIM(division), ''), 'Unassigned')) as division"),
                 DB::raw('SUM(in_qty_pcs) as in_qty'),
                 DB::raw('SUM(out_qty_pcs) as out_qty'),
                 DB::raw('SUM(ng_qty_pcs) as ng_qty'),
@@ -107,7 +108,7 @@ class CompanyDashboardC extends Page
             )
             ->whereBetween('end_time', [$from, $to])
             ->whereNotIn('proc_cd', self::EXCLUDED_PROCESSES)
-            ->groupBy(DB::raw('DATE(end_time)'), 'itm_cd', 'cust', 'grp', 'proc_cd');
+            ->groupBy(DB::raw('DATE(end_time)'), 'itm_cd', 'cust', 'grp', 'proc_cd', 'seq_no');
 
         if ($this->itemFilter !== '' && $this->itemFilter !== null) {
             $query->where('itm_cd', $this->itemFilter);
@@ -119,10 +120,11 @@ class CompanyDashboardC extends Page
 
         $rows = $query->get();
 
-        // Factory output = out qty of the LAST process each product reached
+        // Factory output = out qty of the LAST process (highest seq_no) each product reached
         // (summing every process would count the same pieces many times).
-        $finalProc = $rows->groupBy('itm_cd')->map(fn ($g) => $g->max('proc_cd'));
-        $finalRows = $rows->filter(fn ($r) => $r->proc_cd === $finalProc[$r->itm_cd]);
+        $finalSeq  = $rows->groupBy('itm_cd')->map(fn ($g) => $g->max(fn ($r) => (int) $r->seq_no));
+        $isFinal   = fn ($r) => (int) $r->seq_no === $finalSeq[$r->itm_cd];
+        $finalRows = $rows->filter($isFinal);
 
         $totalOut = (int) $finalRows->sum('out_qty');
         $totalNg  = (int) $rows->sum('ng_qty');
@@ -165,6 +167,42 @@ class CompanyDashboardC extends Page
         ];
 
         // ----- Per process -----
+        // ----- Output by division (stacked by part number) -----
+        // Division output = out qty at the LAST process each part reached inside that division
+        $divItem = $rows->groupBy(fn ($r) => $r->division . '|' . $r->itm_cd)
+            ->map(function ($g) {
+                $last = $g->max(fn ($r) => (int) $r->seq_no);      // last step inside this division
+                return [
+                    'division' => $g->first()->division,
+                    'itm_cd'   => (string) $g->first()->itm_cd,
+                    'first'    => $g->min('proc_cd'),
+                    'output'   => (int) $g->filter(fn ($r) => (int) $r->seq_no === $last)->sum('out_qty'),
+                ];
+            })->values();
+
+        // Divisions in production flow order (by their first process code)
+        $divisions = $divItem->groupBy('division')
+            ->map(fn ($g) => $g->min('first'))
+            ->sort()->keys()->map(fn ($k) => (string) $k)->all();
+
+        // Part numbers ordered by total output (biggest at the bottom of the stack)
+        $divItems = $divItem->groupBy('itm_cd')
+            ->map(fn ($g) => $g->sum('output'))
+            ->filter(fn ($v) => $v > 0)
+            ->sortDesc()->keys()->map(fn ($k) => (string) $k)->all();
+
+        $divLookup = $divItem->keyBy(fn ($r) => $r['division'] . '|' . $r['itm_cd']);
+
+        $divisionChart = [
+            'labels'   => $divisions,
+            'totals'   => collect($divisions)->map(fn ($d) => (int) $divItem->where('division', $d)->sum('output'))->all(),
+            'datasets' => collect($divItems)->map(fn ($itm) => [
+                'label' => $itm,
+                'data'  => collect($divisions)->map(fn ($d) => $divLookup[$d . '|' . $itm]['output'] ?? 0)->all(),
+            ])->all(),
+        ];
+
+        // ----- Output Process by Detail -----
         $this->processRows = $rows->groupBy('proc_cd')->map(function ($g, $code) {
             $in  = (int) $g->sum('in_qty');
             $out = (int) $g->sum('out_qty');
@@ -183,10 +221,11 @@ class CompanyDashboardC extends Page
         })->sortKeys()->values()->all();
 
         $this->charts = [
+            'division' => $divisionChart,          // ← add this line
             'process' => [
-                'labels' => collect($this->processRows)->map(fn ($p) => $p['code'] . ' ' . $p['name'])->all(),
-                'ng'     => collect($this->processRows)->pluck('ng')->all(),
-                'rate'   => collect($this->processRows)->pluck('ng_rate')->all(),
+                'labels'   => collect($this->processRows)->map(fn ($p) => $p['code'] . ' ' . $p['name'])->all(),
+                'ng'       => collect($this->processRows)->pluck('ng')->all(),
+                'rate'     => collect($this->processRows)->pluck('ng_rate')->all(),
                 'rwk_rate' => collect($this->processRows)->pluck('rwk_rate')->all(),
             ],
             'processOutput' => [
@@ -195,7 +234,8 @@ class CompanyDashboardC extends Page
                 'out'      => collect($this->processRows)->pluck('out')->all(),
                 'ng_rate'  => collect($this->processRows)->pluck('ng_rate')->all(),
                 'rwk_rate' => collect($this->processRows)->pluck('rwk_rate')->all(),
-            ],            
-        ];
+            ],
+        ];        
+
     }
 }

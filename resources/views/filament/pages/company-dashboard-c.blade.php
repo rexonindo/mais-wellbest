@@ -1,355 +1,242 @@
 <x-filament::page>
 
     <style>
-        /* ===== Layout ===== */
-        .cd-wrap { padding: 0 8px 5px; margin-top: -10px; }
-        .cd-dashboard-heading { margin: 0 0 5px; padding-top: 0; }
+        /* ===== Page: fits one screen ===== */
+        .cd-wrap {
+            height: calc(100vh - 1.5rem);   /* topbar is hidden for the dashboard role */
+            display: flex; flex-direction: column;
+            padding: 0 8px; margin-top: -10px; overflow: hidden;
+        }
 
         /* ===== Main title ===== */
+        .cd-heading { flex: 0 0 auto; margin-bottom: 4px; }
         .cd-main-title {
-            position: relative;
-            text-align: center;
-            font-size: 24px;
-            font-weight: 800;
-            letter-spacing: 1.2px;
-            text-transform: uppercase;
+            text-align: center; font-size: clamp(16px, 2.8vh, 26px); font-weight: 800;
+            letter-spacing: 1.2px; text-transform: uppercase;
             background: linear-gradient(90deg, #1e40af 0%, #2563eb 45%, #0891b2 100%);
-            -webkit-background-clip: text;
-            background-clip: text;
-            -webkit-text-fill-color: transparent;
-            padding: 8px 0 12px;
-            margin: 0 0 14px;
+            -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent;
+            padding: 2px 0 6px; margin: 0 0 4px;
             filter: drop-shadow(0 2px 2px rgba(37, 99, 235, .15));
         }
         .cd-main-title::after {
-            content: "";
-            display: block;
-            width: 150px;
-            height: 4px;
-            margin: 9px auto 0;
-            border-radius: 10px;
-            background: linear-gradient(90deg, #2563eb, #06b6d4);
-            box-shadow: 0 2px 8px rgba(37, 99, 235, .25);
+            content: ""; display: block; width: 150px; height: 3px; margin: 5px auto 0; border-radius: 10px;
+            background: linear-gradient(90deg, #2563eb, #06b6d4); box-shadow: 0 2px 8px rgba(37, 99, 235, .25);
         }
         .cd-main-subtitle {
-            text-align: center;
-            font-size: 11px;
-            font-weight: 600;
-            letter-spacing: 2px;
-            color: #64748b;
-            margin: -8px 0 12px;
+            text-align: center; font-size: clamp(9px, 1.3vh, 12px); font-weight: 600;
+            letter-spacing: 2px; color: #64748b; margin: -2px 0 6px;
         }
         .dark .cd-main-subtitle { color: #94a3b8; }
 
-        /* ===== Section (shared by all themes) ===== */
-        .cd-section {
-            background: var(--section-bg, #f9fafb);
-            border: 1px solid var(--card-border, #d1d5db);
-            border-left: 4px solid var(--section-color, #2563eb);
-            border-radius: 10px;
-            padding: 10px 12px;
-            margin-bottom: 10px;
+        /* ===== Two chart cards stacked, sharing the remaining height ===== */
+        .cd-grid {
+            flex: 1 1 0; min-height: 0; display: grid; gap: 8px;
+            grid-template-rows: repeat(2, minmax(0, 1fr));
         }
-        .cd-section-header {
-            margin-bottom: 5px;
-            padding-bottom: 4px;
-            border-bottom: 1px solid #e5e7eb;
-        }
-        .cd-section-title {
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: .04em;
-            color: var(--section-color);
-        }
-        .cd-section-caption { font-size: 11px; color: #6b7280; margin-top: 2px; }
-
-        .cd-section .cd-card {
-            background: var(--card-bg);
-            border: 1px solid var(--card-border);
-            border-radius: 8px;
-            transition: transform .2s ease, box-shadow .2s ease;
-        }
-        .cd-section .cd-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 3px 8px rgba(0, 0, 0, .08);
-        }
-        .cd-section .cd-value { color: var(--value-color); }
-        .dark .cd-section .cd-label { color: #e5e7eb; }
-
-        /* ===== Section themes (variables only) ===== */
-        .cd-section-single {            /* BLUE */
-            --section-color: #2563eb; --section-bg: #eff6ff;
-            --card-bg: #f8fbff;       --card-border: #bfdbfe;
-            --value-color: #1d4ed8;
-        }
-        .cd-section-double {            /* GREEN */
-            --section-color: #059669; --section-bg: #ecfdf5;
-            --card-bg: #f6fef9;       --card-border: #a7f3d0;
-            --value-color: #047857;
-        }
-        .cd-section-other {             /* VIOLET */
-            --section-color: #7c3aed; --section-bg: #f5f3ff;
-            --card-bg: #faf9ff;       --card-border: #ddd6fe;
-            --value-color: #6d28d9;
-        }
-        .cd-section-wo {                /* AMBER */
-            --section-color: #d97706; --section-bg: #fffbeb;
-            --card-bg: #fffdf5;       --card-border: #fde68a;
-            --value-color: #b45309;
-        }
-
-        /* Dark mode */
-        .dark .cd-section-single { --section-bg: #172554; --card-bg: #1e293b; --card-border: #1e40af; }
-        .dark .cd-section-double { --section-bg: #022c22; --card-bg: #12352c; --card-border: #047857; }
-        .dark .cd-section-other  { --section-bg: #2e1065; --card-bg: #3b1f6e; --card-border: #6d28d9; }
-        .dark .cd-section-wo     { --section-bg: #422006; --card-bg: #3b2a12; --card-border: #92400e; }
-
-        /* ===== Grid ===== */
-        .cd-grid { display: grid; gap: 1rem; }
-        .cd-g2 { grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); }
-        .cd-g5 { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
-        .cd-grid.cd-g5 { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
-
-        /* ===== Cards ===== */
         .cd-card {
-            background: #fff;
-            border: 1px solid #e5e7eb;
-            border-radius: .75rem;
-            padding: 1rem 1.25rem;
-            min-height: 65px;
+            min-height: 0; display: flex; flex-direction: column;
+            background: #fff; border: 1px solid #e5e7eb; border-radius: .75rem; padding: .5rem .75rem;
         }
         .dark .cd-card { background: #18181b; border-color: #27272a; }
-        .cd-label { font-size: .75rem; text-transform: uppercase; letter-spacing: .04em; color: #6b7280; margin-bottom: 4px; }
-        .cd-value { font-size: 1.75rem; font-weight: 700; margin-top: .25rem; }
-        .cd-sub { font-size: .75rem; color: #6b7280; margin-top: .15rem; }
-        .cd-title { font-weight: 600; margin-bottom: .75rem; }
-        .cd-chart { position: relative; height: 300px; }
-        .cd-bad { color: #dc2626; }
-        .cd-ok { color: #16a34a; }
-
-        /* ===== Filters ===== */
-        .cd-filters { display: flex; flex-wrap: wrap; gap: .75rem; align-items: end; }
-        .cd-filters label { display: block; font-size: .75rem; color: #6b7280; margin-bottom: .2rem; }
-        .cd-filters input, .cd-filters select {
-            border: 1px solid #d1d5db; border-radius: .5rem;
-            padding: .35rem .6rem; background: transparent; font-size: .875rem;
+        .cd-title { flex: 0 0 auto; font-size: clamp(.8rem, 1.8vh, 1rem); font-weight: 600; margin-bottom: .25rem; }
+        .cd-chart { flex: 1 1 0; min-height: 0; position: relative; }
+        /* ===== Division chart + part number legend side by side ===== */
+        .cd-chart-row { flex: 1 1 0; min-height: 0; display: flex; gap: 8px; }
+        .cd-chart-row .cd-chart { flex: 1 1 0; min-width: 0; }
+        .cd-legend {
+            flex: 0 0 clamp(200px, 24vw, 360px); overflow-y: auto;
+            column-width: 160px; column-gap: 10px;
+            font-size: clamp(.65rem, 1.2vh, .75rem); line-height: 1.25;
+            border-left: 1px solid #e5e7eb; padding-left: 8px;
         }
-        .cd-btn-row { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: .75rem; }
-        .cd-btn { border: 1px solid #d1d5db; border-radius: .5rem; padding: .35rem .8rem; font-size: .8rem; cursor: pointer; background: transparent; }
-        .cd-btn:hover { background: rgba(59, 130, 246, .1); }
-
-        /* ===== Tables ===== */
-        .cd-table { width: 100%; border-collapse: collapse; font-size: .85rem; }
-        .cd-table th { text-align: left; color: #6b7280; font-weight: 600; padding: .4rem .5rem; border-bottom: 1px solid #e5e7eb; }
-        .cd-table td { padding: .4rem .5rem; border-bottom: 1px solid #f3f4f6; }
-        .dark .cd-table td { border-color: #27272a; }
-        .cd-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-        .cd-row-alert { background: rgba(220, 38, 38, .08); }
-
-        /* ===== Small screens ===== */
-        @media (max-width: 768px) {
-            .cd-main-title { font-size: 18px; letter-spacing: .5px; }
-            .cd-main-title::after { width: 100px; }
-            .cd-grid.cd-g5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .dark .cd-legend { border-left-color: #27272a; }
+        .cd-legend-item {
+            display: flex; align-items: center; gap: 5px; padding: 1px 2px;
+            break-inside: avoid; cursor: pointer; border-radius: 3px;
         }
+        .cd-legend-item:hover { background: rgba(59, 130, 246, .08); }
+        .cd-legend-item.off { opacity: .35; text-decoration: line-through; }
+        .cd-legend-box { flex: 0 0 10px; height: 10px; border-radius: 2px; }
+        .cd-legend-name { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+        .cd-legend-qty { color: #6b7280; font-variant-numeric: tabular-nums; }
 
-        /* ===== Fit-to-one-page overrides ===== */
-        .cd-wrap {
-            height: calc(100vh - 1.5rem);   /* topbar is hidden for the dashboard role */
-            display: flex;
-            flex-direction: column;
-            padding: 0 8px;
-            margin-top: -10px;
-            overflow: hidden;
-        }
-        .cd-dashboard-heading { flex: 0 0 auto; margin: 0 0 4px; }
-
-        .cd-main-title {
-            font-size: clamp(16px, 2.8vh, 26px);
-            padding: 2px 0 6px;
-            margin: 0 0 4px;
-        }
-        .cd-main-title::after { height: 3px; margin: 5px auto 0; }
-        .cd-main-subtitle {
-            font-size: clamp(9px, 1.3vh, 12px);
-            margin: -2px 0 6px;
-        }
-
-        /* the card takes all the remaining height */
-        .cd-wrap > .cd-card {
-            flex: 1 1 0;
-            min-height: 0;
-            display: flex;
-            flex-direction: column;
-            padding: .5rem .75rem;
-        }
-        .cd-wrap > .cd-card .cd-title {
-            flex: 0 0 auto;
-            margin-bottom: .25rem;
-            font-size: clamp(.8rem, 1.8vh, 1rem);
-        }
-
-        /* the chart fills the card (overrides the old 300px) */
-        .cd-wrap > .cd-card .cd-chart {
-            flex: 1 1 0;
-            min-height: 0;
-            height: auto;
-            position: relative;
-        }
-
-        /* phones / narrow screens: normal scrolling */
+        /* ===== Phones: normal scrolling ===== */
         @media (max-width: 768px) {
             .cd-wrap { height: auto; overflow: visible; }
-            .cd-wrap > .cd-card { flex: none; }
-            .cd-wrap > .cd-card .cd-chart { height: 300px; flex: none; }
-        }        
-        
+            .cd-main-title { letter-spacing: .5px; }
+            .cd-main-title::after { width: 100px; }
+            .cd-grid { grid-template-rows: none; }
+            .cd-chart { flex: none; height: 300px; }
+            .cd-chart-row { flex-direction: column; }
+            .cd-legend { flex: none; max-height: 200px; border-left: 0; padding-left: 0; }            
+        }
     </style>
 
     @once
-        <link rel="stylesheet" href="{{ asset('css/flatpickr.min.css') }}">
-        <script src="{{ asset('js/flatpickr.min.js') }}"></script>
-        <script src="{{ asset('js/chart.umd.min.js') }}"></script>        
+        <script src="{{ asset('js/chart.umd.min.js') }}"></script>
     @endonce
 
-    @php
-        $isDashboardUser = auth()->check() && auth()->user()->hasRole('dashboard');
-    @endphp    
-
     <script>
-
-        /* =========================================================
-        Dashboard rotator: only for users with the "dashboard" role.
-        ========================================================= */
         document.addEventListener('DOMContentLoaded', function () {
+            // Collapse the sidebar
+            setTimeout(() => {
+                if (window.Alpine && Alpine.store('sidebar')) {
+                    Alpine.store('sidebar').isOpen = false;
+                }
+            }, 200);
 
-            const ROTATE_ENABLED = @json($isDashboardUser);
-            if (!ROTATE_ENABLED) return;   // other roles stay on the page
+            // Rotate dashboard pages (only for users with the "dashboard" role)
+            if (!@json(auth()->user()?->hasRole('dashboard') ?? false)) return;
 
-            // Clear stale values left by the old timer script
-            try {
-                localStorage.removeItem('dashboardLastSwitch');
-                localStorage.removeItem('dashboardLastRefresh');
-            } catch (e) {}
-
-            const dashboardPages = [
+            const pages = [
                 '/wellbest/company-dashboard-a',
                 '/wellbest/company-dashboard-b',
                 '/wellbest/company-dashboard-c',
                 '/wellbest/company-dashboard-d',
                 '/wellbest/company-dashboard-e',
-                '/wellbest/company-dashboard-f'
+                '/wellbest/company-dashboard-f',
             ];
-
             const SWITCH_MS = 30 * 1000;
 
-            const currentPath  = window.location.pathname.replace(/\/+$/, '');
-            const currentIndex = dashboardPages.indexOf(currentPath);
+            const index = pages.indexOf(window.location.pathname.replace(/\/+$/, ''));
+            if (index === -1) return;
 
-            if (currentIndex === -1) return;
-
-            setTimeout(function () {
-                window.location.href = dashboardPages[(currentIndex + 1) % dashboardPages.length];
-            }, SWITCH_MS);
-        });   
-        
-        /*
-        document.addEventListener('livewire:init', () => {
-            setInterval(() => {
-                // Refresh current Filament / Livewire page
-                @this.$refresh();
-            }, 5000); // 5 seconds
-        });
-        */
-       
-        document.addEventListener('DOMContentLoaded', function () {
             setTimeout(() => {
-                if (window.Alpine) {
-                    Alpine.store('sidebar').isOpen = false;
-                }
-            }, 200);
+                window.location.href = pages[(index + 1) % pages.length];
+            }, SWITCH_MS);
         });
+
         window.cdCharts = function (initial) {
-            let charts = {}; // kept outside Alpine reactivity on purpose
+            // Distinct colour for every part number (golden-angle hue steps, no repeats)
+            const partColor = (i) => `hsl(${Math.round((i * 137.508) % 360)}, 65%, ${i % 2 ? 45 : 58}%)`;
 
             const make = (id, config) => {
                 const el = document.getElementById(id);
-                if (!el) return;
-                if (charts[id]) charts[id].destroy();
-                charts[id] = new Chart(el, config);
+                if (!el) return null;
+                Chart.getChart(el)?.destroy();   // never reuse a busy canvas
+                return new Chart(el, config);
             };
 
-            const render = (d) => {
-                make('cdProcessOutput', {
-                    type: 'bar',
-                    data: {
-                        labels: d.processOutput.labels,
-                        datasets: [
-                            { type: 'bar',  label: 'Out Qty (pcs)', data: d.processOutput.out, backgroundColor: '#60a5fa', yAxisID: 'y',  order: 3 },
-                            { type: 'line', label: 'NG ratio (%)',  data: d.processOutput.ng_rate,  borderColor: '#dc2626', backgroundColor: '#dc2626', yAxisID: 'y1', tension: .3, order: 1 },
-                            { type: 'line', label: 'RWK ratio (%)', data: d.processOutput.rwk_rate, borderColor: '#f59e0b', backgroundColor: '#f59e0b', yAxisID: 'y1', tension: .3, order: 1 },
-                        ],
-                    },
-                    options: {
-                        responsive: true, maintainAspectRatio: false,
-                        interaction: { mode: 'index', intersect: false },
-                        scales: {
-                            y:  { beginAtZero: true, position: 'left', title: { display: true, text: 'pcs' } },
-                            y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Ratio %' } },
-                        },
-                    },
+            // Scrollable HTML legend: colour, part number, total qty; click to hide/show
+            const buildLegend = (chart, boxId) => {
+                const box = document.getElementById(boxId);
+                if (!box || !chart) return;
+                box.innerHTML = '';
+
+                chart.data.datasets.forEach((ds, i) => {
+                    const total = ds.data.reduce((a, b) => a + (Number(b) || 0), 0);
+                    const item  = document.createElement('div');
+                    item.className = 'cd-legend-item';
+                    item.title = `${ds.label}: ${total.toLocaleString()} pcs`;
+                    item.innerHTML =
+                        `<span class="cd-legend-box" style="background:${ds.backgroundColor}"></span>` +
+                        `<span class="cd-legend-name"></span>` +
+                        `<span class="cd-legend-qty">${total.toLocaleString()}</span>`;
+                    item.querySelector('.cd-legend-name').textContent = ds.label;   // safe text
+
+                    item.onclick = () => {
+                        const visible = chart.isDatasetVisible(i);
+                        chart.setDatasetVisibility(i, !visible);
+                        item.classList.toggle('off', visible);
+                        chart.update();
+                    };
+                    box.appendChild(item);
                 });
             };
 
+            const render = (d) => {
+                // ---- Output by division (stacked by part number) ----
+                if (d.division) {
+                    const chart = make('cdDivision', {
+                        type: 'bar',
+                        data: {
+                            labels: d.division.labels,
+                            datasets: d.division.datasets.map((ds, i) => ({
+                                ...ds, stack: 'out', backgroundColor: partColor(i),
+                            })),
+                        },
+                        options: {
+                            responsive: true, maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: {
+                                legend: { display: false },          // replaced by the HTML legend
+                                tooltip: {
+                                    filter: (i) => i.parsed.y > 0,
+                                    itemSort: (a, b) => b.parsed.y - a.parsed.y,
+                                    callbacks: {
+                                        label: (c) => `${c.dataset.label}: ${Number(c.parsed.y).toLocaleString()} pcs`,
+                                        footer: (items) => items.length
+                                            ? `Division total: ${Number(d.division.totals[items[0].dataIndex]).toLocaleString()} pcs` : '',
+                                    },
+                                },
+                            },
+                            scales: {
+                                x: { stacked: true },
+                                y: { stacked: true, beginAtZero: true, title: { display: true, text: 'pcs' } },
+                            },
+                        },
+                    });
+                    buildLegend(chart, 'cdDivisionLegend');
+                } 
+                else {
+                    console.warn('charts.division is missing: add it in the page class');
+                }
+
+                // ---- Output by all process ----
+                if (d.processOutput) {
+                    make('cdProcessOutput', {
+                        type: 'bar',
+                        data: {
+                            labels: d.processOutput.labels,
+                            datasets: [
+                                { type: 'bar',  label: 'Out Qty (pcs)', data: d.processOutput.out,      backgroundColor: '#60a5fa', yAxisID: 'y', order: 3 },
+                                { type: 'line', label: 'NG ratio (%)',  data: d.processOutput.ng_rate,  borderColor: '#dc2626', backgroundColor: '#dc2626', yAxisID: 'y1', tension: .3, order: 1 },
+                                { type: 'line', label: 'RWK ratio (%)', data: d.processOutput.rwk_rate, borderColor: '#f59e0b', backgroundColor: '#f59e0b', yAxisID: 'y1', tension: .3, order: 1 },
+                            ],
+                        },
+                        options: {
+                            responsive: true, maintainAspectRatio: false,
+                            interaction: { mode: 'index', intersect: false },
+                            plugins: { legend: { position: 'right' } },
+                            scales: {
+                                y:  { beginAtZero: true, title: { display: true, text: 'pcs' } },
+                                y1: { beginAtZero: true, position: 'right', grid: { drawOnChartArea: false }, title: { display: true, text: 'Ratio %' } },
+                            },
+                        },
+                    });
+                } else {
+                    console.warn('charts.processOutput is missing: add it in the page class');
+                }
+            };
+
             return {
                 init() {
-                    const start = () => {
-                        if (window.Chart) { render(initial); }
-                        else { setTimeout(start, 100); }
-                    };
+                    const start = () => (window.Chart ? render(initial) : setTimeout(start, 100));
                     start();
                 },
-                update(d) { render(d); },
+                update(d) { if (window.Chart) render(d); },
             };
         };
-        window.cdDatePicker = function (initial) {
-            return {
-                value: initial,
-                fp: null,
-                init() {
-                    const start = () => {
-                        if (!window.flatpickr) { return setTimeout(start, 100); }
-                        this.fp = flatpickr(this.$refs.input, {
-                            dateFormat: 'Y-m-d',   // value sent to Livewire
-                            altInput: true,
-                            altFormat: 'd-M-Y',    // what the user sees
-                            allowInput: false,
-                            defaultDate: this.value || null,
-                            onChange: (dates, str) => { this.value = str; },
-                        });
-                        // keeps the picker in sync when setRange() changes the value
-                        this.$watch('value', v => this.fp.setDate(v || null, false));
-                    };
-                    start();
-                },
-            };
-        };        
     </script>
 
-    {{-- ===== Production Output and Work Order ===== --}}
     <div class="cd-wrap" x-data="cdCharts(@js($charts))" x-init="init()" @dashboard-updated.window="update($event.detail.charts)">
-        <div class="cd-dashboard-heading">
-            <h2 class="cd-main-title">
-                PRODUCTION OUTPUT BY PROCESS
-            </h2>
-            <div class="cd-main-subtitle">
-                CURRENT MONTH PRODUCTION MONITORING
-            </div>
+        <div class="cd-heading">
+            <h2 class="cd-main-title">PRODUCTION OUTPUT BY DIVISION AND PROCESS</h2>
+            <div class="cd-main-subtitle">CURRENT MONTH PRODUCTION MONITORING</div>
         </div>
 
-        <div class="cd-card">
-            <div class="cd-title">Output By Process</div>
-            <div class="cd-chart" wire:ignore><canvas id="cdProcessOutput"></canvas></div>
+        <div class="cd-grid">
+            <div class="cd-card">
+                <div class="cd-title">Output Qty by Division and Part Number</div>
+                <div class="cd-chart-row">
+                    <div class="cd-chart" wire:ignore><canvas id="cdDivision"></canvas></div>
+                    <div class="cd-legend" id="cdDivisionLegend" wire:ignore></div>
+                </div>
+            </div>
+            <div class="cd-card">
+                <div class="cd-title">Output by All Process</div>
+                <div class="cd-chart" wire:ignore><canvas id="cdProcessOutput"></canvas></div>
+            </div>
         </div>
     </div>
 
