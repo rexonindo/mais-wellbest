@@ -158,10 +158,10 @@ class CompanyDashboardF extends Page
         }
         
         // ----- Per customer -----
-        $this->customerRows = $rows->groupBy('cust')->map(function ($g, $name) use ($finalProc) {
+        $this->customerRows = $rows->groupBy('cust')->map(function ($g, $name) use ($isFinal) {
             $in  = (int) $g->sum('in_qty');
             $ng  = (int) $g->sum('ng_qty');
-            $out = (int) $g->filter(fn ($r) => $r->proc_cd === $finalProc[$r->itm_cd])->sum('out_qty');
+            $out = (int) $g->filter($isFinal)->sum('out_qty');
             return [
                 'name'     => $name,
                 'products' => $g->pluck('itm_cd')->unique()->count(),
@@ -169,20 +169,20 @@ class CompanyDashboardF extends Page
                 'ng'       => $ng,
                 'ng_rate'  => $in > 0 ? round($ng / $in * 100, 2) : 0,
             ];
-        })->sortByDesc('output')->values()->all();
+        })->sortByDesc('output')->values()->all();            
 
         // ----- Per item -----
-        $this->itemRows = $rows->groupBy('itm_cd')->map(function ($g, $code) use ($finalProc) {
-            $final = $g->firstWhere('proc_cd', $finalProc[$code]);
-            $in  = (int) $g->sum('in_qty');
-            $ng  = (int) $g->sum('ng_qty');
+        $this->itemRows = $rows->groupBy('itm_cd')->map(function ($g, $code) use ($isFinal) {
+            $finalG = $g->filter($isFinal);
+            $in = (int) $g->sum('in_qty');
+            $ng = (int) $g->sum('ng_qty');
             return [
-                'code'     => $code,
-                'name'     => $g->first()->itm_cd,
-                'final'    => $final->proc_nm ?? '-',
-                'output'   => (int) $g->where('proc_cd', $finalProc[$code])->sum('out_qty'),
-                'ng'       => $ng,
-                'ng_rate'  => $in > 0 ? round($ng / $in * 100, 2) : 0,
+                'code'    => $code,
+                'name'    => $code,
+                'final'   => $finalG->first()->proc_nm ?? '-',
+                'output'  => (int) $finalG->sum('out_qty'),
+                'ng'      => $ng,
+                'ng_rate' => $in > 0 ? round($ng / $in * 100, 2) : 0,
             ];
         })->sortByDesc('output')->values()->all();
 
