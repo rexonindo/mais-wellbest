@@ -58,8 +58,9 @@ class CompanyDashboardD extends Page
 
     public function mount()
     {
+        // Default filter: current month and year (1st of this month up to today)
+        $this->dateFrom = now()->startOfMonth()->toDateString();
         $this->dateTo   = now()->toDateString();
-        $this->dateFrom = now()->subDays(29)->toDateString();
 
         $this->itemOptions = DB::table('prod_yield_view')
             ->select('itm_cd', DB::raw('MAX(itm_cd) as itm_cd'))

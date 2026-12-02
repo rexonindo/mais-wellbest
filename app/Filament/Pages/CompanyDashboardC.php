@@ -58,8 +58,9 @@ class CompanyDashboardC extends Page
 
     public function mount()
     {
+        // Default filter: current month and year (1st of this month up to today)
+        $this->dateFrom = now()->startOfMonth()->toDateString();
         $this->dateTo   = now()->toDateString();
-        $this->dateFrom = now()->subDays(29)->toDateString();
         $this->loadData();
     }
 
