@@ -25,7 +25,7 @@ class DivOutputReport extends FBasePageResource implements HasTable, HasForms
     protected static ?string $navigationLabel = 'Division Output Report';
     protected static ?string $navigationIcon = 'heroicon-o-building-office-2';
     protected static ?string $title = 'Division Output Report';
-    protected static ?int $navigationSort = 5;
+    protected static ?int $navigationSort = 6;
     protected static ?string $slug = 'div-output-report';
     protected static string $view = 'filament.pages.div-output-report';
 

@@ -24,7 +24,7 @@ class RWKDetailPivotReport extends FBasePageResource implements HasTable
     protected static ?string $navigationLabel = 'Rework Detail By Group';
     protected static ?string $navigationIcon = 'heroicon-o-wrench-screwdriver';
     protected static ?string $title = 'Rework Detail By Group';
-    protected static ?int $navigationSort = 9;
+    protected static ?int $navigationSort = 10;
     protected static ?string $slug = 'rwk-detail-pivot-report';    
     protected static string $view = 'filament.pages.rwk-detail-pivot-report';
 
