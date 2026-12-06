@@ -48,7 +48,6 @@ class ProductionLogResource extends BaseResource
                         Forms\Components\Select::make('proc_cd')
                             ->label('Process')
                             ->required()
-                            ->columnSpanFull()
                             ->extraAttributes([
                                 'class' => 'fi-input-wrp bg-yellow-100',
                                 'x-on:move-focus-proc-cd.window' => "
@@ -82,6 +81,7 @@ class ProductionLogResource extends BaseResource
                             })
                             ->searchable()
                             ->live()
+                            ->suffixAction(static::scanAction('scanProcess', 'proc_cd'))
                             ->afterStateUpdated(function ($state, callable $set, $livewire) {
                                 // Process changed -> the previously chosen WO may not be valid anymore
                                 if ($livewire instanceof \Filament\Resources\Pages\CreateRecord) {
@@ -95,11 +95,92 @@ class ProductionLogResource extends BaseResource
                                     $set('avail_qty', null);
                                     $set('in_qty', null);
                                     $set('out_qty', null);
+
+                                    // A scanned barcode can be any text, so check it is a real process
+                                    if (filled($state)) {
+                                        $procCd = \DB::table('wo_proc_tbl')
+                                            ->join('proc_tbl', 'wo_proc_tbl.proc_cd', '=', 'proc_tbl.proc_cd')
+                                            ->where('proc_tbl.proc_cd', trim($state))
+                                            ->value('proc_tbl.proc_cd');
+
+                                        if ($procCd === null) {
+                                            Notification::make()->danger()->title("Process {$state} not found")->send();
+                                            $set('proc_cd', null);
+                                            return;
+                                        }
+
+                                        $set('proc_cd', $procCd);
+                                    }
+
                                     $livewire->dispatch('move-focus-wo-no');
                                 }
                             }),
 
-                        // 2) WO NUMBER SECOND (filtered by selected process)
+                        // 2) WO NUMBER SECOND (scan)
+                        Forms\Components\TextInput::make('wo_no')
+                            ->label('WO Number (scan QR here)')
+                            ->placeholder('Scan WO QR code')
+                            ->readOnly(fn ($livewire) => ! ($livewire instanceof \Filament\Resources\Pages\CreateRecord))
+                            ->live(onBlur: true)
+                            ->suffixAction(static::scanAction('scanWorkOrder', 'wo_no'))
+                            ->extraAttributes([
+                                'class' => 'fi-input-wrp bg-yellow-100',
+                                // Scanner sends Enter after the code -> blur the input -> Livewire syncs (onBlur)
+                                'x-on:keydown.enter.prevent' => "\$el.querySelector('input')?.blur()",
+                                // Allows focusing this field from the server
+                                'x-on:move-focus-wo-no.window' => "
+                                    setTimeout(() => {
+                                        const input = \$el.querySelector('input');
+                                        if (input) { input.focus(); input.select(); }
+                                    }, 150);
+                                ",
+                            ])
+                            ->afterStateUpdated(function ($state, callable $set, callable $get, $livewire) {
+                                if (! ($livewire instanceof \Filament\Resources\Pages\CreateRecord)) {
+                                    return;
+                                }
+
+                                $woNo   = trim((string) $state);
+                                $procCd = $get('proc_cd');
+
+                                if ($woNo === '') {
+                                    return;
+                                }
+
+                                if (! $procCd) {
+                                    Notification::make()->danger()->title('Select Process first')->send();
+                                    $set('wo_no', null);
+                                    $livewire->dispatch('move-focus-proc-cd');
+                                    return;
+                                }
+
+                                $wo = WorkOrder::where('wo_no', $woNo)->first();
+                                $woProc = $wo
+                                    ? WorkOrderProcess::where('wo_no', $woNo)->where('proc_cd', $procCd)->first()
+                                    : null;
+
+                                if (! $wo || ! $woProc) {
+                                    Notification::make()->danger()
+                                        ->title($wo ? "WO {$woNo} does not have this process" : "WO {$woNo} not found")
+                                        ->send();
+                                    static::resetWoFields($set);
+                                    $livewire->dispatch('move-focus-wo-no');
+                                    return;
+                                }
+
+                                if (! static::fillFromWorkOrder($wo, $woProc, $procCd, $set)) {
+                                    static::resetWoFields($set);
+                                    $livewire->dispatch('move-focus-wo-no');
+                                    return;
+                                }
+
+                                $set('work_order_lookup', null);
+
+                                // Success -> go to the next field
+                                $livewire->dispatch('move-focus-mchn-cd');
+                            }),
+
+                        // 3) Or search the WO manually (filtered by selected process)
                         Forms\Components\Select::make('work_order_lookup')
                             ->label('Work Order / Customer P/N')
                             ->columnSpanFull()
@@ -195,67 +276,6 @@ class ProductionLogResource extends BaseResource
                                 $set('wo_no', $wo->wo_no);
                                 $livewire->dispatch('move-focus-mchn-cd');
                             }),
-                            
-                        Forms\Components\TextInput::make('wo_no')
-                            ->label('WO Number (scan QR here)')
-                            ->placeholder('Scan WO QR code')
-                            ->readOnly(fn ($livewire) => ! ($livewire instanceof \Filament\Resources\Pages\CreateRecord))
-                            ->live(onBlur: true)
-                            ->extraAttributes([
-                                // Scanner sends Enter after the code -> blur the input -> Livewire syncs (onBlur)
-                                'x-on:keydown.enter.prevent' => "\$el.querySelector('input')?.blur()",
-                                // Allows focusing this field from the server
-                                'x-on:move-focus-wo-no.window' => "
-                                    setTimeout(() => {
-                                        const input = \$el.querySelector('input');
-                                        if (input) { input.focus(); input.select(); }
-                                    }, 150);
-                                ",
-                            ])
-                            ->afterStateUpdated(function ($state, callable $set, callable $get, $livewire) {
-                                if (! ($livewire instanceof \Filament\Resources\Pages\CreateRecord)) {
-                                    return;
-                                }
-
-                                $woNo   = trim((string) $state);
-                                $procCd = $get('proc_cd');
-
-                                if ($woNo === '') {
-                                    return;
-                                }
-
-                                if (! $procCd) {
-                                    Notification::make()->danger()->title('Select Process first')->send();
-                                    $set('wo_no', null);
-                                    $livewire->dispatch('move-focus-proc-cd');
-                                    return;
-                                }
-
-                                $wo = WorkOrder::where('wo_no', $woNo)->first();
-                                $woProc = $wo
-                                    ? WorkOrderProcess::where('wo_no', $woNo)->where('proc_cd', $procCd)->first()
-                                    : null;
-
-                                if (! $wo || ! $woProc) {
-                                    Notification::make()->danger()
-                                        ->title($wo ? "WO {$woNo} does not have this process" : "WO {$woNo} not found")
-                                        ->send();
-                                    static::resetWoFields($set);
-                                    $livewire->dispatch('move-focus-wo-no');
-                                    return;
-                                }
-
-                                if (! static::fillFromWorkOrder($wo, $woProc, $procCd, $set)) {
-                                    static::resetWoFields($set);
-                                    $livewire->dispatch('move-focus-wo-no');
-                                    return;
-                                }
-
-                                $set('work_order_lookup', null);
-
-                                // Success -> go to the next field
-                                $livewire->dispatch('move-focus-mchn-cd');
-                            }),    
 
                         Forms\Components\TextInput::make('itm_nm')
                             ->readOnly(),
@@ -495,8 +515,12 @@ class ProductionLogResource extends BaseResource
                     {
                         return null;
                     }
-                })    
+                }),
 
+            // Camera popup used by the Scan buttons
+            Forms\Components\View::make('filament.forms.barcode-scanner')
+                ->visible(fn ($livewire) => $livewire instanceof \Filament\Resources\Pages\CreateRecord)
+                ->columnSpanFull(),
         ]);
     
     }
@@ -679,6 +703,17 @@ class ProductionLogResource extends BaseResource
     }    
 
 
+    protected static function scanAction(string $name, string $field): Action
+    {
+        return Action::make($name)
+            ->label('Scan')
+            ->icon('heroicon-o-camera')
+            ->button()
+            ->visible(fn ($livewire) => $livewire instanceof \Filament\Resources\Pages\CreateRecord)
+            // Opens the camera in the browser, no server request
+            ->alpineClickHandler("\$dispatch('open-barcode-scanner', { field: '{$field}' })");
+    }
+
     protected static function resetWoFields(callable $set): void
     {
         foreach (['work_order_lookup','wo_no','itm_cd','itm_nm','seq_no','mchn_cd','cav',
@@ -713,6 +748,14 @@ class ProductionLogResource extends BaseResource
         } else {
             $avail = \DB::select('CALL get_wo_available_qty_next_proc(?, ?)', [$woNo, $procCd]);
             $qty   = floatval($avail[0]->avail_qty_pcs ?? 0) / $cav;
+        }
+
+        // Same rule as the Work Order search: no available qty, no input
+        if (floatval($qty) <= 0) {
+            Notification::make()->danger()
+                ->title("WO {$woNo} has no available qty for this process")
+                ->send();
+            return false;
         }
 
         $set('avail_qty', $qty);
