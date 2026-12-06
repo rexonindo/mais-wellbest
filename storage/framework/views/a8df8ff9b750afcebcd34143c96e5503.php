@@ -7,7 +7,7 @@
         const loadLibrary = () => new Promise((resolve, reject) => {
             if (window.Html5Qrcode) return resolve();
             const s = document.createElement('script');
-            s.src = 'https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js';
+            s.src = '<?php echo e(asset('js/html5-qrcode.min.js')); ?>';
             s.onload = resolve;
             s.onerror = () => { s.remove(); reject(new Error('Scanner library failed to load')); };
             document.head.appendChild(s);

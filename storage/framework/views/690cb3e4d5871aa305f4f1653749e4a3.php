@@ -2,7 +2,8 @@
 
 $__newAttributes = [];
 $__propNames = \Illuminate\View\ComponentAttributeBag::extractPropNames(([
-    'notification',
+    'contained' => false,
+    'label' => null,
 ]));
 
 foreach ($attributes->all() as $__key => $__value) {
@@ -19,7 +20,8 @@ unset($__propNames);
 unset($__newAttributes);
 
 foreach (array_filter(([
-    'notification',
+    'contained' => false,
+    'label' => null,
 ]), 'is_string', ARRAY_FILTER_USE_KEY) as $__key => $__value) {
     $$__key = $$__key ?? $__value;
 }
@@ -32,17 +34,20 @@ foreach ($attributes->all() as $__key => $__value) {
 
 unset($__defined_vars, $__key, $__value); ?>
 
-<div
-    x-data="notificationComponent({ notification: <?php echo \Illuminate\Support\Js::from($notification->toArray())->toHtml() ?> })"
+<nav
     <?php echo e($attributes
             ->merge([
-                'wire:key' => "{$this->getId()}.notifications.{$notification->getId()}",
-                'x-on:close-notification.window' => "if (\$event.detail.id == '{$notification->getId()}') close()",
-            ], escape: false)
-            ->class(['pointer-events-auto invisible'])); ?>
+                'aria-label' => $label,
+                'role' => 'tablist',
+            ])
+            ->class([
+                'fi-tabs flex max-w-full gap-x-1 overflow-x-auto',
+                'fi-contained border-b border-gray-200 px-3 py-2.5 dark:border-white/10' => $contained,
+                'mx-auto rounded-xl bg-white p-2 shadow-sm ring-1 ring-gray-950/5 dark:bg-gray-900 dark:ring-white/10' => ! $contained,
+            ])); ?>
 
 >
     <?php echo e($slot); ?>
 
-</div>
-<?php /**PATH D:\website\mais-wellbest\vendor\filament\notifications\resources\views/components/notification.blade.php ENDPATH**/ ?>
+</nav>
+<?php /**PATH D:\website\mais-wellbest\vendor\filament\support\resources\views/components/tabs/index.blade.php ENDPATH**/ ?>
