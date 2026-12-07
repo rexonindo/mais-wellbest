@@ -21,6 +21,7 @@ use PhpOffice\PhpSpreadsheet\Chart\Title;
 use PhpOffice\PhpSpreadsheet\RichText\RichText;
 use PhpOffice\PhpSpreadsheet\Chart\Layout;
 use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
 
 class RWKDetailPivotReportExcel implements
     FromCollection,
@@ -36,7 +37,8 @@ class RWKDetailPivotReportExcel implements
     protected ?string $dateTo = null;
     protected array $columns = [];
 
-    protected float $rwkStandard = 0.009; // 0.90%
+    protected string $stdFlag = 'RWK';   // 'RWK' or 'RWK' in stdngrwk_tbl
+    protected array $standards = [];    // [ITM_GRP (uppercase) => std_val]
 
     public function __construct(
         Collection $data,
@@ -55,7 +57,23 @@ class RWKDetailPivotReportExcel implements
                 $data->first()->getAttributes()
             );
         }
+        $this->standards = $this->loadStandards();
     }
+
+    protected function loadStandards(): array
+    {
+        return DB::table('stdngrwk_tbl')
+            ->where('std_flg', $this->stdFlag)
+            ->pluck('std_val', 'itm_grp')
+            ->mapWithKeys(fn ($v, $k) => [strtoupper(trim($k)) => (float) $v])
+            ->all();
+    }
+
+    // returns null when the group has no standard (e.g. "NO GROUP")
+    protected function standardFor(string $group): ?float
+    {
+        return $this->standards[strtoupper(trim($group))] ?? null;
+    }    
 
     protected function getPrintDateText(): string
     {
@@ -158,7 +176,7 @@ class RWKDetailPivotReportExcel implements
 
     public function title(): string
     {
-        return 'REWORK DETAIL BY GROUP';
+        return 'REWORK DETAIL REPORT';
     }
 
     /* ---------------------------------
@@ -378,11 +396,11 @@ class RWKDetailPivotReportExcel implements
                 /* ---------- HEADERS ---------- */
 
                 $chartSheet->fromArray([
-                    'GROUP ITEM', $this->reportGroup, 'RWK NAME', 'RWK QTY', 'RWK RATIO', 'STANDARD (0.90%)',
+                    'GROUP ITEM', $this->reportGroup, 'RWK NAME', 'RWK QTY', 'RWK RATIO', 'STANDARD',
                 ], null, 'A3');
 
                 $chartSheet->fromArray([
-                    'GROUP ITEM', $this->reportGroup, 'RWK QTY', 'RWK RATIO', 'STANDARD (0.90%)',
+                    'GROUP ITEM', $this->reportGroup, 'RWK QTY', 'RWK RATIO', 'STANDARD',
                 ], null, 'H3');
 
                 foreach (['A3:F3', 'H3:L3'] as $hdr) {
@@ -427,7 +445,7 @@ class RWKDetailPivotReportExcel implements
 
                 /* ---------- RWK QTY per GROUP ITEM / CATEGORY / RWK NAME ---------- */
 
-                $rwkNameTotals = [];   // used by "TOTAL RWK BY NAME" sheet (all groups)
+                $ngNameTotals = [];   // used by "TOTAL RWK BY NAME" sheet (all groups)
                 $detail       = [];   // [group][] = ['div' => , 'rwk' => , 'qty' => ]
                 $catTotals    = [];   // [group][category] = qty
 
@@ -561,6 +579,7 @@ class RWKDetailPivotReportExcel implements
 
                     $outQty = $groupOutQty[$g] ?? 0;
                     $ratio  = fn ($q) => $outQty > 0 ? $q / $outQty : 0;
+                    $std = $this->standardFor((string) $g);
 
                     $blockStart = $row;
 
@@ -587,7 +606,7 @@ class RWKDetailPivotReportExcel implements
                         $chartSheet->setCellValue("C{$r}", $it['rwk']);
                         $chartSheet->setCellValue("D{$r}", $it['qty']);
                         $chartSheet->setCellValue("E{$r}", $ratio($it['qty']));
-                        $chartSheet->setCellValue("F{$r}", $this->rwkStandard);
+                        $chartSheet->setCellValue("F{$r}", $std);
 
                         $r++;
                     }
@@ -603,7 +622,7 @@ class RWKDetailPivotReportExcel implements
                     $chartSheet->setCellValue("C{$sub1}", 'TOTAL');
                     $chartSheet->setCellValue("D{$sub1}", $groupQty);
                     $chartSheet->setCellValue("E{$sub1}", $ratio($groupQty));
-                    $chartSheet->setCellValue("F{$sub1}", $this->rwkStandard);
+                    $chartSheet->setCellValue("F{$sub1}", $std);
 
                     // GROUP ITEM cell (merged across the whole block)
                     $chartSheet->setCellValueExplicit(
@@ -626,7 +645,7 @@ class RWKDetailPivotReportExcel implements
                         $chartSheet->setCellValue("I{$r2}", $catName);
                         $chartSheet->setCellValue("J{$r2}", $catQty);
                         $chartSheet->setCellValue("K{$r2}", $ratio($catQty));
-                        $chartSheet->setCellValue("L{$r2}", $this->rwkStandard);
+                        $chartSheet->setCellValue("L{$r2}", $std);
                         $r2++;
                     }
 
@@ -635,7 +654,7 @@ class RWKDetailPivotReportExcel implements
                     $chartSheet->setCellValue("I{$sub2}", 'TOTAL');
                     $chartSheet->setCellValue("J{$sub2}", $groupQty);
                     $chartSheet->setCellValue("K{$sub2}", $ratio($groupQty));
-                    $chartSheet->setCellValue("L{$sub2}", $this->rwkStandard);
+                    $chartSheet->setCellValue("L{$sub2}", $std);
 
                     $chartSheet->setCellValueExplicit(
                         "H{$blockStart}",
@@ -720,17 +739,23 @@ class RWKDetailPivotReportExcel implements
                     $grandRwkQty   = array_sum($rwkNameTotals);
                     $grandRwkRatio = $totalInQty > 0 ? $grandRwkQty / $totalInQty : 0;
 
+                    $wSum = 0;
+                    foreach ($groupOutQty as $g => $q) {
+                        $wSum += ($this->standardFor((string) $g) ?? 0) * $q;
+                    }
+                    $grandStd = $totalInQty > 0 ? $wSum / $totalInQty : null;                    
+
                     $chartSheet->setCellValue("A{$row}", 'GRAND TOTAL');
                     $chartSheet->mergeCells("A{$row}:C{$row}");
                     $chartSheet->setCellValue("D{$row}", $grandRwkQty);
                     $chartSheet->setCellValue("E{$row}", $grandRwkRatio);
-                    $chartSheet->setCellValue("F{$row}", $this->rwkStandard);
+                    $chartSheet->setCellValue("F{$row}", $grandStd);
 
                     $chartSheet->setCellValue("H{$row}", 'GRAND TOTAL');
                     $chartSheet->mergeCells("H{$row}:I{$row}");
                     $chartSheet->setCellValue("J{$row}", $grandRwkQty);
                     $chartSheet->setCellValue("K{$row}", $grandRwkRatio);
-                    $chartSheet->setCellValue("L{$row}", $this->rwkStandard);
+                    $chartSheet->setCellValue("L{$row}", $grandStd);
 
                     $chartSheet->getStyle("D{$row}")->getNumberFormat()->setFormatCode($fmtQty);
                     $chartSheet->getStyle("E{$row}:F{$row}")->getNumberFormat()->setFormatCode($fmtRatio);
