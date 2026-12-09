@@ -6,6 +6,7 @@ use Filament\Http\Middleware\Authenticate;
 use Filament\Http\Middleware\AuthenticateSession;
 use Filament\Http\Middleware\DisableBladeIconComponents;
 use Filament\Http\Middleware\DispatchServingFilamentEvent;
+use Filament\Http\Responses\Auth\Contracts\LoginResponse;
 use Filament\Navigation\NavigationGroup;
 use Filament\Facades\Filament;
 use Filament\Pages;
@@ -13,6 +14,8 @@ use Filament\Panel;
 use Filament\PanelProvider;
 use Filament\Widgets;
 use Filament\Support\Colors\Color;
+
+use Filament\View\PanelsRenderHook;
 
 use Filament\Support\Facades\FilamentAsset;
 use Filament\Support\Assets\Js;
@@ -23,13 +26,12 @@ use Illuminate\Foundation\Http\Middleware\VerifyCsrfToken;
 use Illuminate\Routing\Middleware\SubstituteBindings;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\View\Middleware\ShareErrorsFromSession;
-
-use App\Http\Responses\CompanyLoginResponse;
-use Filament\Http\Responses\Auth\Contracts\LoginResponse;
-
-use Filament\View\PanelsRenderHook;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\HtmlString;
+
+use App\Http\Responses\CompanyLoginResponse;
+use App\Filament\Resources\NGRwkStandardResource\Pages\ManageNGRwkStandards;
 
 class WellbestPanelProvider extends PanelProvider
 {
@@ -154,8 +156,33 @@ class WellbestPanelProvider extends PanelProvider
                 HTML, [
                     'isProduction' => (bool) Auth::user()?->hasRole('production'),
                     'isDashboard'  => (bool) Auth::user()?->hasRole('dashboard'),
-                ])
+                ]),
             )
+
+            ->renderHook(
+                PanelsRenderHook::HEAD_END,
+                fn () => new HtmlString('
+                    <style>
+                        /* scrollable grid area so the header can stick */
+                        .fi-ta-content {
+                            max-height: calc(100vh - 280px);
+                            overflow-y: auto;
+                        }
+                        /* freeze the column header row */
+                        .fi-ta-content thead th {
+                            position: sticky;
+                            top: 0;
+                            z-index: 15;
+                            background-color: rgb(249 250 251);
+                        }
+                        .dark .fi-ta-content thead th {
+                            background-color: rgb(24 24 27);
+                        }
+                    </style>
+                '),
+                scopes: ManageNGRwkStandards::class,
+            )            
+
             ->brandName('MAIS - Wellbest')
             ->colors([
                 'primary' => Color::Amber,
