@@ -68,11 +68,11 @@
 
             const pages = [
                 '/wellbest/company-dashboard-a',
-                '/wellbest/company-dashboard-b',
-                '/wellbest/company-dashboard-c',
-                '/wellbest/company-dashboard-d',
                 '/wellbest/company-dashboard-e',
-                '/wellbest/company-dashboard-f',
+                '/wellbest/company-dashboard-a',
+                '/wellbest/company-dashboard-e',
+                '/wellbest/company-dashboard-a',
+                '/wellbest/company-dashboard-e',
             ];
 
             const STEP_PX      = 40;      // pixels per tick

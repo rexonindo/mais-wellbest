@@ -68,11 +68,11 @@
             if (!@json(auth()->user()?->hasRole('dashboard') ?? false)) return;
 
             const pages = [
+                '/wellbest/company-dashboard-a',
                 '/wellbest/company-dashboard-e',
+                '/wellbest/company-dashboard-a',
                 '/wellbest/company-dashboard-e',
-                '/wellbest/company-dashboard-e',
-                '/wellbest/company-dashboard-e',
-                '/wellbest/company-dashboard-e',
+                '/wellbest/company-dashboard-a',
                 '/wellbest/company-dashboard-e',
             ];
             const SWITCH_MS = 30 * 1000;
