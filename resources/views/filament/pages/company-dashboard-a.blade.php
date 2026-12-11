@@ -28,6 +28,24 @@
         }
         .dark .cd-main-subtitle { color: #94a3b8; }
 
+        /* ===== Date (top-right, same row as the title) ===== */
+        .cd-heading { position: relative; }
+        .cd-date {
+            position: absolute;
+            top: 2px;
+            right: 8px;
+            font-size: clamp(11px, 1.7vh, 15px);   /* smaller than the title */
+            font-weight: 700;
+            letter-spacing: .06em;
+            color: #1e40af;
+            white-space: nowrap;
+        }
+        .dark .cd-date { color: #93c5fd; }
+
+        @media (max-width: 768px) {
+            .cd-date { position: static; text-align: right; margin-bottom: 2px; }
+        }        
+
         /* ===== Sections: share the remaining height equally ===== */
         .cd-section {
             flex: 1 1 0; min-height: 0; display: flex; flex-direction: column;
@@ -143,9 +161,10 @@
 
     <div class="cd-wrap">
         <div class="cd-heading">
+            <div class="cd-date">{{ now()->format('d M Y') }}</div>
             <h2 class="cd-main-title">PRODUCTION OUTPUT AND WORK ORDER</h2>
             <div class="cd-main-subtitle">CURRENT MONTH PRODUCTION MONITORING</div>
-        </div>
+        </div>        
 
         @foreach ($sections as [$theme, $title, $caption, $cards])
             <div class="cd-section cd-section-{{ $theme }}">
