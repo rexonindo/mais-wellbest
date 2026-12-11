@@ -104,7 +104,7 @@ class WellbestPanelProvider extends PanelProvider
                         public function toResponse($request): \Illuminate\Http\RedirectResponse|\Livewire\Features\SupportRedirects\Redirector
                         {
                             if ($request->user()?->hasRole('dashboard')) {
-                                return redirect('/wellbest/company-dashboard-a');
+                                return redirect('/wellbest/company-dashboard-e');
                             }
 
                             // Everyone else keeps the existing behavior
