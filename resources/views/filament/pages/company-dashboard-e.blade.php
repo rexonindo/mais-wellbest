@@ -63,12 +63,12 @@
             if (!@json(auth()->user()?->hasRole('dashboard') ?? false)) return;
 
             const pages = [
-                '/wellbest/company-dashboard-a',
-                '/wellbest/company-dashboard-b',
-                '/wellbest/company-dashboard-c',
-                '/wellbest/company-dashboard-d',
                 '/wellbest/company-dashboard-e',
-                '/wellbest/company-dashboard-f',
+                '/wellbest/company-dashboard-e',
+                '/wellbest/company-dashboard-e',
+                '/wellbest/company-dashboard-e',
+                '/wellbest/company-dashboard-e',
+                '/wellbest/company-dashboard-e',
             ];
 
             const STEP_PX      = 40;      // pixels per tick
@@ -218,7 +218,6 @@
 
     @php
         $groups = [
-            ''    => 'ALL',
             'DS'  => 'DOUBLE SIDE',
             'DSH' => 'DOUBLE SIDE HASL',
             'SSC' => 'SINGLE SIDE CARBON',
