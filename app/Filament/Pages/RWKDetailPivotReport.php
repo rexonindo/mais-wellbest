@@ -59,6 +59,9 @@ class RWKDetailPivotReport extends FBasePageResource implements HasTable
     {
         // Uses the APPLIED values, not the live dropdown values
         return match ([$this->appliedCategory, $this->appliedType]) {
+            ['CATEGORY', 'WAREHOUSE'] => 'rwk_detail_0st_pivot_by_category',
+            ['DIVISION', 'WAREHOUSE'] => 'rwk_detail_0st_pivot_by_division',
+            ['PROCESS',  'WAREHOUSE'] => 'rwk_detail_0st_pivot_by_process',            
             ['CATEGORY', 'CUTTING'] => 'rwk_detail_1st_pivot_by_category',
             ['DIVISION', 'CUTTING'] => 'rwk_detail_1st_pivot_by_division',
             ['PROCESS',  'CUTTING'] => 'rwk_detail_1st_pivot_by_process',

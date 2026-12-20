@@ -21,6 +21,7 @@
                 <label for="reportType">Start From Process :</label>
 
                 <select id="reportType" wire:model="reportType">
+                    <option value="WAREHOUSE">WAREHOUSE</option>
                     <option value="CUTTING">CUTTING</option>
                     <option value="TEST">TEST</option>
                 </select>

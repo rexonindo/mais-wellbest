@@ -59,6 +59,9 @@ class NGDetailPivotReport extends FBasePageResource implements HasTable
     {
         // Uses the APPLIED values, not the live dropdown values
         return match ([$this->appliedCategory, $this->appliedType]) {
+            ['CATEGORY', 'WAREHOUSE'] => 'ng_detail_0st_pivot_by_category',
+            ['DIVISION', 'WAREHOUSE'] => 'ng_detail_0st_pivot_by_division',
+            ['PROCESS',  'WAREHOUSE'] => 'ng_detail_0st_pivot_by_process',
             ['CATEGORY', 'CUTTING'] => 'ng_detail_1st_pivot_by_category',
             ['DIVISION', 'CUTTING'] => 'ng_detail_1st_pivot_by_division',
             ['PROCESS',  'CUTTING'] => 'ng_detail_1st_pivot_by_process',
